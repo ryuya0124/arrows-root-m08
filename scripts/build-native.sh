@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+project_dir="$(cd "$(dirname "$0")/.." && pwd)"
+ndk_dir="${ANDROID_NDK_HOME:-${HOME}/Library/Android/sdk/ndk/30.0.16248370}"
+toolchain="${ndk_dir}/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+assets="${project_dir}/app/src/main/assets"
+"${toolchain}/aarch64-linux-android30-clang" -static -O2 -o "${assets}/timer" "${project_dir}/native/timer.c"
+"${toolchain}/aarch64-linux-android30-clang" -static -O2 -Wall -Wextra -o "${assets}/m08_ko_patch" "${project_dir}/native/m08_ko_patch.c"
+"${toolchain}/llvm-strip" "${assets}/timer" "${assets}/m08_ko_patch"
+python3 "${project_dir}/scripts/make-symbols.py"
+shasum -a 256 "${assets}/timer" "${assets}/m08_ko_patch" "${assets}/syms.txt" "${assets}/kernelsu-original.ko" "${assets}/ksud"

@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.ryuya.arrowsroot'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.ryuya.arrowsroot'
+        minSdk 35
+        targetSdk 36
+        versionCode 3
+        versionName '0.3-m3'
+    }
+    buildFeatures { aidl true }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.material:material:1.14.0'
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+}
