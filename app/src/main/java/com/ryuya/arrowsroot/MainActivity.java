@@ -190,6 +190,7 @@ public class MainActivity extends AppCompatActivity {
             setStatus("KernelSU動作中", "uid 0とSELinux Enforcingを確認しました。");
             button.setText("KernelSU動作中");
             button.setEnabled(false);
+            refreshInfo();
         } else if (status.startsWith("STATE=FAILED")) {
             setStatus("処理を完了できませんでした", "実行ログで原因を確認してください。");
             button.setEnabled(false);
@@ -215,7 +216,8 @@ public class MainActivity extends AppCompatActivity {
                 handler.post(() -> {
                     details.setText(summary);
                     if ("active".equals(root)) {
-                        setStatus("KernelSU動作中", "現在のrootを維持しています。");
+                        if (!lastStatus.startsWith("STATE=SUCCESS"))
+                            setStatus("KernelSU動作中", "現在のrootを維持しています。");
                         button.setText("KernelSU動作中");
                         button.setEnabled(false);
                     }

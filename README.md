@@ -8,8 +8,8 @@ FCNT arrows Alpha (M08) の **2026-11-01 パッチ**、build
 bootloader の解除、boot イメージの書き込み、パーティション変更は行わない。
 root と KernelSU LKM は再起動で消える。
 
-> **実験版:** 同じM08では手動の `timer capload` と `ksud late-load` が成功済み。
-> APKから未root状態で最後まで実行する試験は、現在のrootを保持するため未実施。
+> **実験版:** 同じM08でアプリから未root状態でのKernelSU LKMロードと
+> `ksud late-load` が成功済み（2026-12-03、下記の検証範囲を参照）。
 > カーネル内部の脆弱性と起動ごとのアドレスに依存し、失敗時は再起動する可能性がある。
 > 対象外のビルドでは実行しない。
 
@@ -67,8 +67,15 @@ KernelSU v3.3.1 配布物で、アプリが使用前に SHA-256 を検証する�
   「root 動作中なら何も変更せず成功」の経路を実機確認。
 - 同梱の ARM64 パッチャーを実機 shell で実行し、227 シンボル修正、
   `timer checkko` 一致を確認。検証用ファイルは削除済み。
-- 未rootからの **アプリ経由の一連の実行は未検証**。現行 root を失う再起動を避けたため。
-  `timer capload` と `ksud late-load` 自体は、この同じ M08 で手動手順から成功済み。
+- 2026-12-03、M08を再起動して未rootを確認後、ShizukuをADB shellモードで起動し、
+  アプリのボタンを1回押して一連の処理を実行。`PATCHED=227 MISSING=0`、
+  `report=1 load_ret=0`、`STATE=SUCCESS` をアプリログで確認。端末側でも同一boot IDのまま
+  `su -c id` が `uid=0(root)` / `u:r:ksu:s0`、SELinuxがEnforcing、
+  `kernelsu` LKMがロード済み、KernelSU Manager v3.3.1が動作中と確認した。
+- 上記はこの1台・このビルド・この起動での成功。別の個体、OTA後、毎回の成功率は未検証。
+- 一連のroot取得はv0.3.0で確認。v0.3.1は成功後の端末状態表示のみを修正し、
+  同じ端末へ上書きインストールして`KernelSU root: active`表示とroot維持を確認した。
+  v0.3.1での未rootからの再実行は、現在のrootを維持するため未実施。
 
 この方法は脆弱性とビルド固有の内部アドレスに依存する。OTA で fingerprint、
 カーネル、パッチのいずれかが変わればアプリは停止する。
