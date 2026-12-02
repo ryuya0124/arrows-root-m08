@@ -18,7 +18,7 @@ files = [
     root / "gradle.properties", root / "gradlew", root / "gradlew.bat",
     root / ".gitignore", root / ".gitattributes",
 ]
-for folder in (".github", "app/src", "native", "scripts", "gradle/wrapper", "third_party"):
+for folder in (".github", "app/src", "docs", "native", "scripts", "gradle/wrapper", "third_party"):
     files += [p for p in (root / folder).rglob("*") if p.is_file()]
 entries = {str(p.relative_to(root)): p.read_bytes() for p in files}
 entries[name] = target_apk.read_bytes()
