@@ -10,6 +10,8 @@ Shizuku UserServiceはADB shellの`uid=2000`、`u:r:shell:s0`で実行する。�
 
 画面はShizukuのbinder受信通知で自動接続し、UserServiceの`info()`でKernelSU rootを読み取る。既にrootが有効ならボタン操作なしで表示する。Shizuku未接続中はrootの状態を確定しない。画面文言は日本語を既定として英語リソースとアプリ別言語設定に対応する。
 
+Shizukuを使わない経路は[ADB手順](ADB.md)に記載する。`scripts/adb-root-device.sh`がADB shellのuid 2000で同じ同梱バイナリを使用し、`scripts/adb-assets.sha256`で資産を検証する。`check`はroot取得を実行せず、`run`だけが試行記録を作って`timer leak`以降へ進む。アプリのJava制御と端末側シェルの2つの経路は別実装であり、変更時は前提条件と出力判定を両方更新する。
+
 ## root取得の流れ
 
 1. `native/timer.c`の`leak`で現在の起動のKASLR slideを測る。
@@ -48,6 +50,7 @@ python3 scripts/package.py
 - v0.3.1は成功後の端末状態表示のみ修正し、同じ端末へ上書きインストールして`KernelSU root: active`表示とroot維持を確認した。v0.3.1で未rootからの一連の実行は未確認。
 - v0.4.0はビルドと`disable_modules.sh`のホスト上での動作を確認した。root中のM08へ上書きインストールして新しいボタンの表示とroot維持を確認した。Shizukuが停止中だったため、v0.4.0のShizuku接続と状態更新は未確認。警告の続行操作と全モジュール無効起動を未rootから実機で実行していない。
 - v0.4.1はroot中のM08に上書きインストールし、Shizukuへの自動接続後にボタン操作なしで`KernelSU root: active`と「KernelSU動作中」を表示することを確認した。アプリ別言語を英語へ切り替え、英語UIを実機表示してから元の設定に戻した。rootの維持も`su -c id`で確認した。Shizuku停止から起動への画面遷移は実機では未確認。
+- v0.4.2のADB経路は同梱ファイルをM08の`/data/local/tmp`へ配置し、端末上のSHA-256、スクリプト構文、`check`の既存root検出、root維持を確認した。KASLR slideの16進文字列検査は端末のシェルで境界値を確認した。`run`は実行していない。
 
 root取得の成功はこの1台、このビルドでの1回。別個体、OTA後、毎回の成功率は未検証。カーネル内部の脆弱性と起動固有のアドレスに依存し、失敗時は端末が再起動する可能性がある。
 

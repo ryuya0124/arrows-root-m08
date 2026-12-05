@@ -30,6 +30,28 @@ Disabled modules stay disabled after reboot. Reenable them individually in Kerne
 
 After reboot, start Shizuku in shell mode again. The app supports Japanese and English based on the device or app language setting.
 
+## ADB without Shizuku
+
+If you do not want to use Shizuku, run the bundled tools from your PC through ADB shell. Extract the **source bundle ZIP**, specify the M08 serial, and run `check` before `run`. Neither the app buttons nor Shizuku permissions are required.
+
+```sh
+SERIAL='your M08 serial'
+adb -s "$SERIAL" shell id
+adb -s "$SERIAL" shell 'mkdir -p /data/local/tmp/arrowsroot-m08'
+adb -s "$SERIAL" push app/src/main/assets/. /data/local/tmp/arrowsroot-m08/
+adb -s "$SERIAL" push scripts/adb-assets.sha256 scripts/adb-root-device.sh /data/local/tmp/arrowsroot-m08/
+adb -s "$SERIAL" shell 'chmod 700 /data/local/tmp/arrowsroot-m08 && chmod 700 /data/local/tmp/arrowsroot-m08/timer /data/local/tmp/arrowsroot-m08/m08_ko_patch /data/local/tmp/arrowsroot-m08/ksud'
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh check'
+```
+
+Only if `check` reports `Preflight passed`, run:
+
+```sh
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run'
+```
+
+If it reports `KernelSU root is already active`, no run is needed. `id` must report `uid=2000(shell)`. `run` starts the root attempt and a failure may reboot the device. See the [ADB guide](docs/ADB.en.md) for the module-disabled and explicit device-warning override options.
+
 ## Troubleshooting
 
 - **Shizuku does not connect:** Check that it is running. Use shell mode when starting root from an unrooted device.

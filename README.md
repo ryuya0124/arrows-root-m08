@@ -32,6 +32,28 @@ FCNT arrows Alpha（M08）用の**一時rootアプリ**です。KernelSUを起�
 
 再起動後はrootが消えます。再び使う際はShizukuをshellモードで起動し直してください。画面は端末の言語に合わせて日本語または英語で表示されます。
 
+## Shizukuを使わないADB手順
+
+Shizukuを使いたくない場合は、PCのADB shellから同じ同梱ツールを実行できます。**ソース入りZIP**を展開し、M08のシリアルを指定して、`check`で条件を確認してから`run`を実行します。アプリのボタンやShizukuの権限は不要です。
+
+```sh
+SERIAL='ここにM08のシリアル'
+adb -s "$SERIAL" shell id
+adb -s "$SERIAL" shell 'mkdir -p /data/local/tmp/arrowsroot-m08'
+adb -s "$SERIAL" push app/src/main/assets/. /data/local/tmp/arrowsroot-m08/
+adb -s "$SERIAL" push scripts/adb-assets.sha256 scripts/adb-root-device.sh /data/local/tmp/arrowsroot-m08/
+adb -s "$SERIAL" shell 'chmod 700 /data/local/tmp/arrowsroot-m08 && chmod 700 /data/local/tmp/arrowsroot-m08/timer /data/local/tmp/arrowsroot-m08/m08_ko_patch /data/local/tmp/arrowsroot-m08/ksud'
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh check'
+```
+
+`check`で`Preflight passed`と表示された場合だけ、次を実行します。`KernelSU root is already active`なら実行不要です。
+
+```sh
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run'
+```
+
+`id`は`uid=2000(shell)`である必要があります。`run`はroot取得を始め、失敗時には端末が再起動する可能性があります。全モジュール無効起動と端末情報の警告を明示的に無視するオプション、各コマンドの説明は[ADB手順](docs/ADB.md)にあります。
+
 ## 動かない場合
 
 - Shizukuに接続できない：Shizukuが起動中か、shellモードかを確認してください。
