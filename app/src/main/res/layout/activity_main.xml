@@ -177,6 +177,37 @@
             android:layout_height="56dp"
             android:text="root と KernelSU を起動"
             app:cornerRadius="28dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/safeRootButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
+            android:text="全モジュール無効でroot起動"
+            app:cornerRadius="28dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/continueButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
+            android:text="警告を無視して続行"
+            android:visibility="gone"
+            app:cornerRadius="28dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/cancelWarningButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="実行を取りやめる"
+            android:visibility="gone" />
+        <com.google.android.material.textview.MaterialTextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="無効にしたモジュールは次回以降も無効のままです"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textAppearance="?attr/textAppearanceLabelSmall" />
         <com.google.android.material.textview.MaterialTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -24,17 +24,21 @@ public class UserService extends IUserService.Stub {
     private static final String PATCH = "2026-11-01";
     private static final String DIR = "/data/local/tmp/arrowsroot-m08";
     private static final String KO_PATH = "/data/local/tmp/kernelsu.ko";
-    private static final String[] ASSETS = {"timer", "m08_ko_patch", "syms.txt", "kernelsu-original.ko", "ksud"};
+    private static final String[] ASSETS = {"timer", "m08_ko_patch", "syms.txt",
+            "kernelsu-original.ko", "ksud", "disable_modules.sh"};
     private static final String[] HASHES = {
             "bcd6a0115e21a612c07cc2e99a010c88e46073545c94860d632cfc570e53b283",
             "ba1e62c97e5929cd73d84184cec7af88cd45990a28b25cf03ff5774dcc982cdd",
             "6ca7d54a83661d5f975620605bda57435a170b1b17a6130f021ca578b2f7ce08",
             "27d45be86a68e03aa9d8e103fe229c66245f5c3ddccd236e52272131ad156f0e",
-            "049491e2b4cc0a6c913d3920cb90b8c94c9e8ca96c0ee92818293304973bfb1b"
+            "049491e2b4cc0a6c913d3920cb90b8c94c9e8ca96c0ee92818293304973bfb1b",
+            "0a614c26720396b7825e7d1aa3edc3bb7b1c63e2285b236d967cad6c0a1033a2"
     };
     private static final Pattern SLIDE = Pattern.compile("full_slide=(0x[0-9a-fA-F]+)");
     private final StringBuilder log = new StringBuilder();
     private volatile String state = "IDLE";
+    private volatile String warningBootId;
+    private volatile boolean warningDisableModules;
 
     public UserService() { }
     public UserService(android.content.Context context) { }
@@ -42,14 +46,29 @@ public class UserService extends IUserService.Stub {
     @Override public void destroy() { System.exit(0); }
     @Override public void exit() { destroy(); }
 
-    @Override public synchronized String start(String apkPath) {
+    @Override public synchronized String start(String apkPath, boolean disableModules,
+                                               boolean ignoreDeviceWarning) {
         if (state.equals("RUNNING")) return "already running";
         if (state.equals("SUCCESS")) return "already succeeded";
         if (state.equals("FAILED")) return "one attempt already made in this service";
+        if (state.equals("WARNING")) {
+            if (!ignoreDeviceWarning) return "device warning awaits confirmation";
+            if (disableModules != warningDisableModules) return "root mode changed; cancel warning first";
+        } else if (ignoreDeviceWarning) {
+            return "no device warning to override";
+        }
         state = "RUNNING";
         log.setLength(0);
-        new Thread(() -> pipeline(apkPath), "m08-root-pipeline").start();
+        new Thread(() -> pipeline(apkPath, disableModules, ignoreDeviceWarning),
+                "m08-root-pipeline").start();
         return "started";
+    }
+
+    @Override public synchronized void cancelWarning() {
+        if (!state.equals("WARNING")) return;
+        warningBootId = null;
+        state = "IDLE";
+        log.setLength(0);
     }
 
     @Override public synchronized String status() {
@@ -67,19 +86,41 @@ public class UserService extends IUserService.Stub {
         } catch (Exception e) { return "info error: " + e; }
     }
 
-    private void pipeline(String apkPath) {
+    private void pipeline(String apkPath, boolean disableModules, boolean ignoreDeviceWarning) {
         try {
             append("M08 preflight");
             require(Os.getuid() == 2000, "Shizuku must run as ADB shell (uid 2000)");
             requireValue("uname", RELEASE, "uname", "-r");
-            requireValue("fingerprint", FINGERPRINT, "getprop", "ro.build.fingerprint");
-            requireValue("security patch", PATCH, "getprop", "ro.build.version.security_patch");
             requireValue("bootloader lock", "1", "getprop", "ro.boot.flash.locked");
             requireValue("SELinux", "Enforcing", "getenforce");
             if (hasKsuRoot()) {
                 append("KernelSU already active; keeping current root untouched");
                 state = "SUCCESS";
                 return;
+            }
+            String bootId = readFile("/proc/sys/kernel/random/boot_id").trim();
+            require(bootId.matches("[0-9a-f-]{36}"), "cannot read boot ID");
+            if (ignoreDeviceWarning)
+                require(bootId.equals(warningBootId), "boot changed since warning; cancel and recheck");
+            Result fingerprint = run(12, "getprop", "ro.build.fingerprint");
+            Result patchLevel = run(12, "getprop", "ro.build.version.security_patch");
+            require(fingerprint.exit == 0 && patchLevel.exit == 0, "cannot read device identity");
+            String actualFingerprint = fingerprint.output.trim();
+            String actualPatch = patchLevel.output.trim();
+            if (!FINGERPRINT.equals(actualFingerprint) || !PATCH.equals(actualPatch)) {
+                if (!ignoreDeviceWarning) {
+                    warningBootId = bootId;
+                    warningDisableModules = disableModules;
+                    append("WARNING: device identity differs from tested M08");
+                    append("fingerprint=" + actualFingerprint);
+                    append("security patch=" + actualPatch);
+                    append("Expected fingerprint=" + FINGERPRINT + ", patch=" + PATCH);
+                    append("MODULE_MODE=" + (disableModules ? "disabled" : "normal"));
+                    append("Native kernel checks remain mandatory; incorrect hardware may crash or reboot");
+                    state = "WARNING";
+                    return;
+                }
+                append("Device identity warning explicitly overridden for this boot");
             }
             Result manager = run(15, "dumpsys", "package", "me.weishu.kernelsu");
             require(manager.exit == 0 && manager.output.contains("versionCode=32680")
@@ -91,8 +132,6 @@ public class UserService extends IUserService.Stub {
             for (int i = 0; i < ASSETS.length; i++) stage(apkPath, ASSETS[i], HASHES[i]);
             Result build = run(15, DIR + "/timer", "build");
             require(build.exit == 0 && build.output.contains(RELEASE), "timer build profile failed: " + build.output);
-            String bootId = readFile("/proc/sys/kernel/random/boot_id").trim();
-            require(bootId.matches("[0-9a-f-]{36}"), "cannot read boot ID");
             File marker = new File(DIR, "attempt.boot");
             if (marker.exists()) require(!readFile(marker.getPath()).trim().equals(bootId),
                     "this boot was already attempted; inspect logs before another attempt");
@@ -138,10 +177,24 @@ public class UserService extends IUserService.Stub {
             require(fixedKo.delete(), "loaded, but could not remove boot-specific KO");
             oldPatched.delete();
 
+            if (disableModules) {
+                append("Disabling all KernelSU modules before late-load");
+                Result disabled = run(30, "su", "-c", "sh " + DIR + "/disable_modules.sh mark");
+                require(disabled.exit == 0 && disabled.output.contains("MODULES_DISABLED="),
+                        "module disable failed; late-load was not started: " + disabled.output);
+                append(disabled.output);
+            }
+
             append("Starting KernelSU userspace");
             Result late = run(90, "su", "-c", DIR + "/ksud late-load --allow-shell");
             append(late.output);
             require(late.exit == 0, "ksud late-load failed");
+            if (disableModules) {
+                Result verify = run(15, "su", "-c", "sh " + DIR + "/disable_modules.sh verify");
+                require(verify.exit == 0 && verify.output.contains("MODULES_DISABLED="),
+                        "module disable markers changed during late-load: " + verify.output);
+                append("Verified " + verify.output.trim());
+            }
             require(hasKsuRoot(), "su did not return KernelSU uid 0");
             requireValue("SELinux after load", "Enforcing", "getenforce");
             append("SUCCESS: KernelSU uid 0, SELinux Enforcing; root lasts until reboot");

@@ -19,6 +19,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.DynamicColors;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import rikka.shizuku.Shizuku;
 
@@ -28,20 +29,26 @@ public class MainActivity extends AppCompatActivity {
     private IUserService service;
     private boolean binding;
     private boolean pendingStart;
+    private boolean selectedDisableModules;
+    private boolean rootActive;
     private TextView statusTitle;
     private TextView statusMessage;
     private TextView details;
     private TextView log;
     private MaterialButton button;
+    private MaterialButton safeButton;
+    private MaterialButton continueButton;
+    private MaterialButton cancelWarningButton;
     private String lastStatus = "";
 
     private final Shizuku.OnRequestPermissionResultListener permissionListener = (code, result) -> {
         if (code == REQUEST && result == PackageManager.PERMISSION_GRANTED) {
-            connect();
+            if (service == null) connect();
+            else if (pendingStart) startOnService(false);
         } else if (code == REQUEST) {
             setStatus("Shizukuの許可が必要です", "許可後にもう一度起動してください。");
             pendingStart = false;
-            button.setEnabled(true);
+            setRootButtonsEnabled(true);
         }
     };
 
@@ -51,7 +58,7 @@ public class MainActivity extends AppCompatActivity {
             binding = false;
             setStatus("準備完了", "端末の状態を確認しています。");
             refreshInfo();
-            if (pendingStart) startOnService();
+            if (pendingStart) startOnService(false);
         }
         @Override public void onServiceDisconnected(ComponentName name) {
             service = null;
@@ -93,7 +100,18 @@ public class MainActivity extends AppCompatActivity {
         details = findViewById(R.id.deviceDetails);
         log = findViewById(R.id.logText);
         button = findViewById(R.id.rootButton);
-        button.setOnClickListener(v -> onRootClick());
+        safeButton = findViewById(R.id.safeRootButton);
+        continueButton = findViewById(R.id.continueButton);
+        cancelWarningButton = findViewById(R.id.cancelWarningButton);
+        button.setOnClickListener(v -> onRootClick(false));
+        safeButton.setOnClickListener(v -> onRootClick(true));
+        continueButton.setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
+                .setTitle("端末情報の不一致を無視しますか？")
+                .setMessage("検証済みのM08と端末情報が異なります。処理を続けると端末がクラッシュまたは再起動する可能性があります。カーネルなどの必須確認は解除されません。")
+                .setNegativeButton("戻る", null)
+                .setPositiveButton("警告を無視して続行", (dialog, which) -> startOnService(true))
+                .show());
+        cancelWarningButton.setOnClickListener(v -> cancelWarning());
         findViewById(R.id.copyButton).setOnClickListener(v -> {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (clipboard != null)
@@ -118,16 +136,17 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    private void onRootClick() {
+    private void onRootClick(boolean disableModules) {
+        selectedDisableModules = disableModules;
         pendingStart = true;
-        button.setEnabled(false);
+        setRootButtonsEnabled(false);
         try {
             if (!Shizuku.pingBinder()) {
                 setStatus("Shizukuを起動してください", "ワイヤレスデバッグかADBのshellモードが必要です。");
                 log.setText("Shizukuアプリでサーバーを起動してから、もう一度押してください。\n"
                         + "TimerRootにはuid 2000のshell権限が必要です。");
                 pendingStart = false;
-                button.setEnabled(true);
+                setRootButtonsEnabled(true);
                 return;
             }
             if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
@@ -136,10 +155,10 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             if (service == null) connect();
-            else startOnService();
+            else startOnService(false);
         } catch (Exception e) {
             pendingStart = false;
-            button.setEnabled(true);
+            setRootButtonsEnabled(true);
             setStatus("Shizukuに接続できません", e.getMessage());
         }
     }
@@ -150,36 +169,52 @@ public class MainActivity extends AppCompatActivity {
         try {
             Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(
                     new ComponentName(getPackageName(), UserService.class.getName()))
-                    .daemon(false).processNameSuffix("m08").debuggable(false).version(1);
+                    .daemon(false).processNameSuffix("m08").debuggable(false).version(2);
             Shizuku.bindUserService(args, connection);
             setStatus("Shizukuに接続中", "shell権限を確認しています。");
         } catch (Exception e) {
             binding = false;
             pendingStart = false;
-            button.setEnabled(true);
+            setRootButtonsEnabled(true);
             setStatus("接続に失敗しました", e.getMessage());
         }
     }
 
-    private void startOnService() {
+    private void startOnService(boolean ignoreDeviceWarning) {
         pendingStart = false;
+        setRootButtonsEnabled(false);
+        continueButton.setEnabled(false);
         new Thread(() -> {
             try {
-                String response = service.start(getPackageCodePath());
+                String response = service.start(getPackageCodePath(), selectedDisableModules,
+                        ignoreDeviceWarning);
                 handler.post(() -> {
                     if (response.equals("started")) setStatus("実行中", "起動ごとのslideを測定します。");
                     else {
                         setStatus("開始できません", response);
-                        button.setEnabled(true);
+                        setRootButtonsEnabled(!rootActive);
+                        continueButton.setEnabled(true);
                     }
                 });
             } catch (Exception e) {
                 handler.post(() -> {
                     setStatus("開始に失敗しました", e.getMessage());
-                    button.setEnabled(true);
+                    setRootButtonsEnabled(!rootActive);
+                    continueButton.setEnabled(true);
                 });
             }
         }, "start-root").start();
+    }
+
+    private void cancelWarning() {
+        new Thread(() -> {
+            try {
+                service.cancelWarning();
+                handler.post(() -> renderStatus("STATE=IDLE\n"));
+            } catch (Exception e) {
+                handler.post(() -> setStatus("警告を閉じられません", e.getMessage()));
+            }
+        }, "cancel-warning").start();
     }
 
     private void renderStatus(String status) {
@@ -187,16 +222,34 @@ public class MainActivity extends AppCompatActivity {
         lastStatus = status;
         log.setText(status);
         if (status.startsWith("STATE=SUCCESS")) {
+            rootActive = true;
             setStatus("KernelSU動作中", "uid 0とSELinux Enforcingを確認しました。");
             button.setText("KernelSU動作中");
-            button.setEnabled(false);
+            setRootButtonsEnabled(false);
+            continueButton.setVisibility(View.GONE);
+            cancelWarningButton.setVisibility(View.GONE);
             refreshInfo();
+        } else if (status.startsWith("STATE=WARNING")) {
+            selectedDisableModules = status.contains("MODULE_MODE=disabled");
+            setStatus("端末情報が一致しません", "実行ログの差異を確認してから選択してください。");
+            setRootButtonsEnabled(false);
+            continueButton.setEnabled(true);
+            continueButton.setVisibility(View.VISIBLE);
+            cancelWarningButton.setVisibility(View.VISIBLE);
         } else if (status.startsWith("STATE=FAILED")) {
             setStatus("処理を完了できませんでした", "実行ログで原因を確認してください。");
-            button.setEnabled(false);
+            setRootButtonsEnabled(false);
+            continueButton.setVisibility(View.GONE);
+            cancelWarningButton.setVisibility(View.GONE);
         } else if (status.startsWith("STATE=RUNNING")) {
             setStatus("実行中", "端末を操作せず、結果を待ってください。");
-            button.setEnabled(false);
+            setRootButtonsEnabled(false);
+            continueButton.setVisibility(View.GONE);
+            cancelWarningButton.setVisibility(View.GONE);
+        } else if (status.startsWith("STATE=IDLE")) {
+            setRootButtonsEnabled(!rootActive);
+            continueButton.setVisibility(View.GONE);
+            cancelWarningButton.setVisibility(View.GONE);
         }
     }
 
@@ -216,10 +269,11 @@ public class MainActivity extends AppCompatActivity {
                 handler.post(() -> {
                     details.setText(summary);
                     if ("active".equals(root)) {
+                        rootActive = true;
                         if (!lastStatus.startsWith("STATE=SUCCESS"))
                             setStatus("KernelSU動作中", "現在のrootを維持しています。");
                         button.setText("KernelSU動作中");
-                        button.setEnabled(false);
+                        setRootButtonsEnabled(false);
                     }
                 });
             } catch (Exception ignored) { }
@@ -236,5 +290,10 @@ public class MainActivity extends AppCompatActivity {
     private void setStatus(String title, String message) {
         statusTitle.setText(title);
         statusMessage.setText(message == null ? "" : message);
+    }
+
+    private void setRootButtonsEnabled(boolean enabled) {
+        button.setEnabled(enabled);
+        safeButton.setEnabled(enabled);
     }
 }
