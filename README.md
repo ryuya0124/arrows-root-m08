@@ -1,5 +1,7 @@
 # arrows root M08
 
+[English](README.en.md)
+
 FCNT arrows Alpha（M08）用の**一時rootアプリ**です。KernelSUを起動します。bootloaderの解除やbootイメージの書き換えは行いません。rootは端末を再起動すると消えます。
 
 > **実験版**：対応するM08で未rootからの起動を実機確認済みです。失敗時に端末が再起動する可能性があります。別の個体や更新後の動作は未確認です。
@@ -22,13 +24,13 @@ FCNT arrows Alpha（M08）用の**一時rootアプリ**です。KernelSUを起�
 
 1. [リリースページ](https://github.com/ryuya0124/arrows-root-m08/releases)からAPKをインストールします。
 2. [KernelSU Manager v3.3.1（32680）](https://github.com/tiann/KernelSU/releases/tag/v3.3.1)をインストールします。
-3. [Shizuku](https://shizuku.rikka.app/guide/setup/)をワイヤレスデバッグまたはADBの**shellモード**で起動します。rootモードのShizukuでは動作しません。
-4. arrows root M08を開き、初回はShizukuの権限を許可します。通常は「root と KernelSU を起動」を押します。KernelSUの全モジュールを無効にして起動したい場合は「全モジュール無効でroot起動」を押します。
-5. 「KernelSU動作中」と`STATE=SUCCESS`を確認します。KernelSU Managerでも動作状態を確認できます。
+3. [Shizuku](https://shizuku.rikka.app/guide/setup/)をワイヤレスデバッグまたはADBの**shellモード**で起動します。未rootからのroot起動にはshellモードが必要です。
+4. arrows root M08を開き、初回はShizukuの権限を許可します。Shizukuが後から起動した場合も自動接続します。既にrootが有効なら、ボタンを押さずに「KernelSU動作中」と表示します。
+5. 未rootなら通常は「root と KernelSU を起動」を押します。KernelSUの全モジュールを無効にして起動したい場合は「全モジュール無効でroot起動」を押します。完了後に「KernelSU動作中」と`STATE=SUCCESS`を確認します。
 
 「全モジュール無効でroot起動」は各モジュールに無効化の印を付けてからKernelSUを起動します。無効化は再起動後も残ります。再び有効にする場合はKernelSU Managerで個別に戻してください。既にKernelSUが動作中なら、どちらのボタンも現在のrootを維持し、モジュールの状態を変更しません。
 
-再起動後はrootが消えます。再び使う際はShizukuをshellモードで起動し直してから、アプリを実行してください。
+再起動後はrootが消えます。再び使う際はShizukuをshellモードで起動し直してください。画面は端末の言語に合わせて日本語または英語で表示されます。
 
 ## 動かない場合
 

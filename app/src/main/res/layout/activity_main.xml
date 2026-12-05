@@ -25,21 +25,21 @@
             <com.google.android.material.textview.MaterialTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="arrows  /  M08"
+                android:text="@string/brand"
                 android:textColor="?attr/colorPrimary"
                 android:textAppearance="?attr/textAppearanceLabelLarge" />
             <com.google.android.material.textview.MaterialTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="一時rootを起動"
+                android:text="@string/headline"
                 android:textColor="?attr/colorOnSurface"
                 android:textAppearance="?attr/textAppearanceHeadlineMedium" />
             <com.google.android.material.textview.MaterialTextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="この端末のビルドを確認してから、KernelSUをロードします。"
+                android:text="@string/intro"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textAppearance="?attr/textAppearanceBodyMedium" />
 
@@ -69,7 +69,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
-                            android:text="現在の状態"
+                            android:text="@string/current_status"
                             android:textColor="?attr/colorOnPrimaryContainer"
                             android:textAppearance="?attr/textAppearanceLabelLarge" />
                     </LinearLayout>
@@ -78,7 +78,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="接続を確認中"
+                        android:text="@string/checking_connection"
                         android:textColor="?attr/colorOnPrimaryContainer"
                         android:textAppearance="?attr/textAppearanceTitleLarge" />
                     <com.google.android.material.textview.MaterialTextView
@@ -86,7 +86,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Shizukuの状態を確認しています。"
+                        android:text="@string/checking_shizuku"
                         android:textColor="?attr/colorOnPrimaryContainer"
                         android:textAppearance="?attr/textAppearanceBodyMedium" />
                 </LinearLayout>
@@ -107,7 +107,7 @@
                     <com.google.android.material.textview.MaterialTextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="端末と環境"
+                        android:text="@string/device_environment"
                         android:textColor="?attr/colorOnSurface"
                         android:textAppearance="?attr/textAppearanceTitleMedium" />
                     <com.google.android.material.textview.MaterialTextView
@@ -115,7 +115,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="M08  ·  2026-11-01 パッチ\nKernelSU Manager v3.3.1 とShizukuが必要"
+                        android:text="@string/device_placeholder"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textAppearance="?attr/textAppearanceBodyMedium" />
                 </LinearLayout>
@@ -136,7 +136,7 @@
                     <com.google.android.material.textview.MaterialTextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="実行ログ"
+                        android:text="@string/execution_log"
                         android:textColor="?attr/colorOnSurface"
                         android:textAppearance="?attr/textAppearanceTitleMedium" />
                     <com.google.android.material.textview.MaterialTextView
@@ -145,7 +145,7 @@
                         android:layout_height="wrap_content"
                         android:minHeight="104dp"
                         android:layout_marginTop="12dp"
-                        android:text="待機中"
+                        android:text="@string/waiting"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:fontFamily="monospace"
                         android:textIsSelectable="true"
@@ -156,7 +156,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="end"
-                        android:text="ログをコピー" />
+                        android:text="@string/copy_log" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
@@ -175,7 +175,7 @@
             android:id="@+id/rootButton"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="root と KernelSU を起動"
+            android:text="@string/start_root"
             app:cornerRadius="28dp" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/safeRootButton"
@@ -183,14 +183,14 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="8dp"
-            android:text="全モジュール無効でroot起動"
+            android:text="@string/start_without_modules"
             app:cornerRadius="28dp" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/continueButton"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="8dp"
-            android:text="警告を無視して続行"
+            android:text="@string/ignore_warning"
             android:visibility="gone"
             app:cornerRadius="28dp" />
         <com.google.android.material.button.MaterialButton
@@ -198,14 +198,14 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:text="実行を取りやめる"
+            android:text="@string/cancel_warning"
             android:visibility="gone" />
         <com.google.android.material.textview.MaterialTextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="無効にしたモジュールは次回以降も無効のままです"
+            android:text="@string/modules_stay_disabled"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textAppearance="?attr/textAppearanceLabelSmall" />
         <com.google.android.material.textview.MaterialTextView
@@ -213,7 +213,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="BLU・boot書き換えなし  ·  rootは再起動で消えます"
+            android:text="@string/no_boot_changes"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textAppearance="?attr/textAppearanceLabelSmall" />
     </LinearLayout>

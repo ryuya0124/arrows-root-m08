@@ -1,12 +1,14 @@
 # arrows root M08 開発者向け文書
 
-[利用者向けREADME](../README.md)
+[利用者向けREADME](../README.md)／[English user guide](../README.en.md)
 
 ## 対象と実装方針
 
 FCNT arrows Alpha（M08）の2026-11-01パッチ、build `W1VH36H.80-34-2-2-1-12-4`、kernel `6.1.157-android14-11-g14047afecd8b-ab16012876`に固定した一時root実装。bootloader解除、bootイメージの書き換え、パーティション変更は行わない。rootとKernelSU LKMは再起動で消える。
 
 Shizuku UserServiceはADB shellの`uid=2000`、`u:r:shell:s0`で実行する。アプリはfingerprint、セキュリティパッチ、カーネル、bootloaderのロック状態、SELinux Enforcingを照合する。fingerprintとパッチの不一致は`WARNING`で停止し、同じ起動中にユーザーが明示して続行できる。カーネル、bootloader、SELinuxの確認は解除できない。既にKernelSUが動作中なら変更せず成功とする。未root時はKernelSU Manager v3.3.1（32680）も確認する。起動ごとの試行記録を残し、同じboot IDで危険な経路を自動再試行しない。
+
+画面はShizukuのbinder受信通知で自動接続し、UserServiceの`info()`でKernelSU rootを読み取る。既にrootが有効ならボタン操作なしで表示する。Shizuku未接続中はrootの状態を確定しない。画面文言は日本語を既定として英語リソースとアプリ別言語設定に対応する。
 
 ## root取得の流れ
 
@@ -45,6 +47,7 @@ python3 scripts/package.py
 - 2026-12-03にM08を再起動し、未rootを確認後、ShizukuをADB shellモードで起動した。v0.3.0のボタンを1回押し、アプリログで`PATCHED=227 MISSING=0`、`report=1 load_ret=0`、`STATE=SUCCESS`を確認した。同じboot IDのまま`su -c id`が`uid=0(root)` / `u:r:ksu:s0`、SELinuxがEnforcing、`kernelsu` LKMがロード済みで、KernelSU Manager v3.3.1も動作中だった。
 - v0.3.1は成功後の端末状態表示のみ修正し、同じ端末へ上書きインストールして`KernelSU root: active`表示とroot維持を確認した。v0.3.1で未rootからの一連の実行は未確認。
 - v0.4.0はビルドと`disable_modules.sh`のホスト上での動作を確認した。root中のM08へ上書きインストールして新しいボタンの表示とroot維持を確認した。Shizukuが停止中だったため、v0.4.0のShizuku接続と状態更新は未確認。警告の続行操作と全モジュール無効起動を未rootから実機で実行していない。
+- v0.4.1はroot中のM08に上書きインストールし、Shizukuへの自動接続後にボタン操作なしで`KernelSU root: active`と「KernelSU動作中」を表示することを確認した。アプリ別言語を英語へ切り替え、英語UIを実機表示してから元の設定に戻した。rootの維持も`su -c id`で確認した。Shizuku停止から起動への画面遷移は実機では未確認。
 
 root取得の成功はこの1台、このビルドでの1回。別個体、OTA後、毎回の成功率は未検証。カーネル内部の脆弱性と起動固有のアドレスに依存し、失敗時は端末が再起動する可能性がある。
 

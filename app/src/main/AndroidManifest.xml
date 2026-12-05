@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
-    <application android:allowBackup="false" android:label="arrows root M08"
+    <application android:allowBackup="false" android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.arrowsRoot">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
