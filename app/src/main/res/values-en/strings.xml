@@ -12,6 +12,14 @@
     <string name="execution_log">Execution log</string>
     <string name="waiting">Waiting</string>
     <string name="copy_log">Copy log</string>
+    <string name="copied_log">Copied</string>
+    <string name="label_patch">Security patch</string>
+    <string name="label_shizuku">Shizuku</string>
+    <string name="label_selinux">SELinux</string>
+    <string name="label_kernel">Kernel</string>
+    <string name="label_root_state">KernelSU root</string>
+    <string name="shizuku_uid_format">uid %1$s</string>
+    <string name="version_format">v%1$s</string>
     <string name="start_root">Start root and KernelSU</string>
     <string name="start_without_modules">Start root with all modules disabled</string>
     <string name="ignore_warning">Ignore warning and continue</string>
@@ -56,7 +64,6 @@
     <string name="root_active">active</string>
     <string name="root_absent">absent</string>
     <string name="root_unknown">unknown</string>
-    <string name="device_summary">FCNT M08  ·  %1$s patch\n%2$s\nShizuku uid %3$s  ·  SELinux %4$s\nKernelSU root: %5$s</string>
     <string name="already_running">Already running.</string>
     <string name="already_succeeded">KernelSU is already active.</string>
     <string name="attempt_already_made">Already attempted in this connection.</string>

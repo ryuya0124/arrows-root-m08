@@ -129,7 +129,9 @@ public class UserService extends IUserService.Stub {
 
             File dir = new File(DIR);
             require(dir.isDirectory() || dir.mkdirs(), "cannot create staging directory");
-            for (int i = 0; i < ASSETS.length; i++) stage(apkPath, ASSETS[i], HASHES[i]);
+            try (ZipFile apk = new ZipFile(apkPath)) {
+                for (int i = 0; i < ASSETS.length; i++) stage(apk, ASSETS[i], HASHES[i]);
+            }
             Result build = run(15, DIR + "/timer", "build");
             require(build.exit == 0 && build.output.contains(RELEASE), "timer build profile failed: " + build.output);
             File marker = new File(DIR, "attempt.boot");
@@ -223,19 +225,18 @@ public class UserService extends IUserService.Stub {
         if (!condition) throw new Exception(message);
     }
 
-    private void stage(String apkPath, String asset, String expected) throws Exception {
+    /** 開済みの APK アーカイブからアセットを展開し、SHA-256 を検証して配置する。 */
+    private void stage(ZipFile apk, String asset, String expected) throws Exception {
         File out = new File(DIR, asset);
         File tmp = new File(DIR, asset + ".new");
-        try (ZipFile apk = new ZipFile(apkPath)) {
-            ZipEntry entry = apk.getEntry("assets/" + asset);
-            require(entry != null, "APK missing " + asset);
-            try (InputStream in = apk.getInputStream(entry);
-                 FileOutputStream stream = new FileOutputStream(tmp)) {
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) != -1) stream.write(buf, 0, n);
-                stream.getFD().sync();
-            }
+        ZipEntry entry = apk.getEntry("assets/" + asset);
+        require(entry != null, "APK missing " + asset);
+        try (InputStream in = apk.getInputStream(entry);
+             FileOutputStream stream = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) != -1) stream.write(buf, 0, n);
+            stream.getFD().sync();
         }
         require(expected.equals(sha256(tmp)), asset + " SHA-256 mismatch");
         require(!out.exists() || out.delete(), "cannot replace " + asset);
@@ -245,6 +246,8 @@ public class UserService extends IUserService.Stub {
         append("verified " + asset);
     }
 
+    private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
+
     private static String sha256(File file) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         try (InputStream in = new FileInputStream(file)) {
@@ -252,9 +255,14 @@ public class UserService extends IUserService.Stub {
             int n;
             while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
         }
-        StringBuilder out = new StringBuilder();
-        for (byte value : md.digest()) out.append(String.format("%02x", value & 255));
-        return out.toString();
+        byte[] digest = md.digest();
+        char[] hex = new char[digest.length * 2];
+        for (int i = 0; i < digest.length; i++) {
+            int value = digest[i] & 0xff;
+            hex[i * 2] = HEX_DIGITS[value >>> 4];
+            hex[i * 2 + 1] = HEX_DIGITS[value & 0x0f];
+        }
+        return new String(hex);
     }
 
     private static String readFile(String path) throws Exception {
@@ -263,7 +271,7 @@ public class UserService extends IUserService.Stub {
             byte[] buf = new byte[512];
             int n;
             while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
-            return out.toString("UTF-8");
+            return out.toString(StandardCharsets.UTF_8);
         }
     }
 
@@ -306,7 +314,7 @@ public class UserService extends IUserService.Stub {
             throw new IOException(Arrays.toString(command) + " timed out; process left running for inspection");
         reader.join(2000);
         synchronized (output) {
-            return new Result(process.exitValue(), output.toString("UTF-8"));
+            return new Result(process.exitValue(), output.toString(StandardCharsets.UTF_8));
         }
     }
 

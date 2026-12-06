@@ -12,6 +12,14 @@
     <string name="execution_log">実行ログ</string>
     <string name="waiting">待機中</string>
     <string name="copy_log">ログをコピー</string>
+    <string name="copied_log">コピー済み</string>
+    <string name="label_patch">セキュリティパッチ</string>
+    <string name="label_shizuku">Shizuku</string>
+    <string name="label_selinux">SELinux</string>
+    <string name="label_kernel">カーネル</string>
+    <string name="label_root_state">KernelSU root</string>
+    <string name="shizuku_uid_format">uid %1$s</string>
+    <string name="version_format">v%1$s</string>
     <string name="start_root">root と KernelSU を起動</string>
     <string name="start_without_modules">全モジュール無効でroot起動</string>
     <string name="ignore_warning">警告を無視して続行</string>
@@ -56,7 +64,6 @@
     <string name="root_active">active</string>
     <string name="root_absent">absent</string>
     <string name="root_unknown">未確認</string>
-    <string name="device_summary">FCNT M08  ·  %1$s パッチ\n%2$s\nShizuku uid %3$s  ·  SELinux %4$s\nKernelSU root: %5$s</string>
     <string name="already_running">すでに実行中です。</string>
     <string name="already_succeeded">KernelSUはすでに動作中です。</string>
     <string name="attempt_already_made">この接続ではすでに試行しています。</string>
