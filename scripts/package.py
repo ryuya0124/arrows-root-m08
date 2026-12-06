@@ -7,10 +7,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 root = Path(__file__).resolve().parents[1]
 release = root / "release"
 release.mkdir(exist_ok=True)
-apk = root / "app/build/outputs/apk/debug/app-debug.apk"
+apk = root / "app/build/outputs/apk/release/app-release.apk"
 if not apk.is_file():
-    raise SystemExit("build the APK first")
-name = "arrows-root-m08-v0.4.3-debug.apk"
+    raise SystemExit("build the signed release APK first (./gradlew assembleRelease)")
+name = "arrows-root-m08-v0.4.3-release.apk"
 target_apk = release / name
 target_apk.write_bytes(apk.read_bytes())
 files = [

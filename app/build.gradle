@@ -1,5 +1,13 @@
 plugins { id 'com.android.application' }
 
+def signingPropsPath = System.getenv('ARROWS_ROOT_SIGNING_PROPS')
+        ?: "${System.getProperty('user.home')}/.android/keystores/arrows-root-m08-signing.properties"
+def signingPropsFile = file(signingPropsPath)
+def releaseSigningProps = new Properties()
+if (signingPropsFile.isFile()) {
+    signingPropsFile.withInputStream { releaseSigningProps.load(it) }
+}
+
 android {
     namespace 'com.ryuya.arrowsroot'
     compileSdk 36
@@ -11,7 +19,24 @@ android {
         versionName '0.4.3'
     }
     buildFeatures { aidl true }
-    buildTypes { release { minifyEnabled false } }
+    signingConfigs {
+        if (signingPropsFile.isFile()) {
+            release {
+                storeFile file(releaseSigningProps.getProperty('storeFile'))
+                storePassword releaseSigningProps.getProperty('storePassword')
+                keyAlias releaseSigningProps.getProperty('keyAlias')
+                keyPassword releaseSigningProps.getProperty('keyPassword')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (signingPropsFile.isFile()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11

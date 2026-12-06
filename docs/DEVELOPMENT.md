@@ -28,9 +28,11 @@ macOSのAndroid SDK、NDK r30（`30.0.16248370`）、JDK 17が必要。Android G
 
 ```bash
 bash scripts/build-native.sh
-JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home bash ./gradlew assembleDebug
+JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home bash ./gradlew assembleRelease
 python3 scripts/package.py
 ```
+
+リリース署名には既定で`~/.android/keystores/arrows-root-m08-signing.properties`（または環境変数`ARROWS_ROOT_SIGNING_PROPS`）を使用する。署名設定がない環境では未署名リリースAPKとしてビルドのみ検証する。
 
 `scripts/make-symbols.py`は検証済みの226 GKIシンボルと`init_cred`から`syms.txt`を生成する。`app/src/main/assets`のKOと`ksud`は公式KernelSU v3.3.1配布物で、アプリは使用前にSHA-256を検証する。`disable_modules.sh`もSHA-256を検証する。KernelSU v3.3.1の`DISABLE_FILE_NAME`と`late-load`の処理順序に基づく。
 
@@ -51,7 +53,7 @@ python3 scripts/package.py
 - v0.4.0はビルドと`disable_modules.sh`のホスト上での動作を確認した。root中のM08へ上書きインストールして新しいボタンの表示とroot維持を確認した。Shizukuが停止中だったため、v0.4.0のShizuku接続と状態更新は未確認。警告の続行操作と全モジュール無効起動を未rootから実機で実行していない。
 - v0.4.1はroot中のM08に上書きインストールし、Shizukuへの自動接続後にボタン操作なしで`KernelSU root: active`と「KernelSU動作中」を表示することを確認した。アプリ別言語を英語へ切り替え、英語UIを実機表示してから元の設定に戻した。rootの維持も`su -c id`で確認した。Shizuku停止から起動への画面遷移は実機では未確認。
 - v0.4.2のADB経路は同梱ファイルをM08の`/data/local/tmp`へ配置し、端末上のSHA-256、スクリプト構文、`check`の既存root検出、root維持を確認した。KASLR slideの16進文字列検査は端末のシェルで境界値を確認した。`run`は実行していない。
-- v0.4.3はroot取得の動作を変更せずにスレッド管理・I/O・描画を最適化し、Material 3 UIを改良した。Gradleビルド・Lint通過後、root中のM08へ上書きインストールし、Shizuku自動接続・構造化された端末情報表示・既存root維持を確認した。未rootからの実行は未確認。
+- v0.4.3はroot取得の動作を変更せずにスレッド管理・I/O・描画を最適化し、Material 3 UIを改良するとともに、署名済みリリースビルド（`assembleRelease`）へ移行した。Gradleのリリースビルド・Lint・APK署名検証通過後、root中のM08へインストールし、正常起動・既存root維持を確認した（Shizuku自動接続と構造化表示は同一コードの上書き版でも確認済み）。未rootからの実行は未確認。
 
 root取得の成功はこの1台、このビルドでの1回。別個体、OTA後、毎回の成功率は未検証。カーネル内部の脆弱性と起動固有のアドレスに依存し、失敗時は端末が再起動する可能性がある。
 
