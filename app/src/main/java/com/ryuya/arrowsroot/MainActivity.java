@@ -268,6 +268,11 @@ public class MainActivity extends AppCompatActivity {
     private void applyEdgeToEdgeInsets() {
         View root = findViewById(R.id.root);
         View contentScroll = findViewById(R.id.contentScroll);
+        final int baseRootLeft = root.getPaddingLeft();
+        final int baseRootTop = root.getPaddingTop();
+        final int baseRootRight = root.getPaddingRight();
+        final int baseRootBottom = root.getPaddingBottom();
+
         final int baseScrollLeft = contentScroll.getPaddingLeft();
         final int baseScrollTop = contentScroll.getPaddingTop();
         final int baseScrollRight = contentScroll.getPaddingRight();
@@ -281,9 +286,15 @@ public class MainActivity extends AppCompatActivity {
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             Insets bars = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            // ステータスバー領域にはスクロール中のUIが重ならないようルート側で上余白を確保する
+            view.setPadding(
+                    baseRootLeft,
+                    baseRootTop + bars.top,
+                    baseRootRight,
+                    baseRootBottom);
             contentScroll.setPadding(
                     baseScrollLeft + bars.left,
-                    baseScrollTop + bars.top,
+                    baseScrollTop,
                     baseScrollRight + bars.right,
                     baseScrollBottom);
             actionDock.setPadding(
@@ -293,6 +304,7 @@ public class MainActivity extends AppCompatActivity {
                     baseDockBottom + bars.bottom);
             return insets;
         });
+        root.requestApplyInsets();
     }
 
     /** パッケージ情報からバージョン名を読み取りヘッダーに表示する。 */
