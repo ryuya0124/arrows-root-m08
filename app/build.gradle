@@ -15,8 +15,11 @@ android {
         applicationId 'com.ryuya.arrowsroot'
         minSdk 35
         targetSdk 36
-        versionCode 8
-        versionName '0.4.3'
+        versionCode 9
+        versionName '0.4.4'
+    }
+    androidResources {
+        localeFilters += ['ja', 'en']
     }
     buildFeatures { aidl true }
     signingConfigs {
@@ -31,7 +34,9 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (signingPropsFile.isFile()) {
                 signingConfig signingConfigs.release
             }
