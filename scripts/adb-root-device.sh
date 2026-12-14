@@ -29,11 +29,15 @@ valid_slide() {
 }
 
 mode=${1-}
-case "$mode" in check|run) shift ;; *) fail 'usage: adb-root-device.sh check|run [--disable-modules] [--ignore-device-warning]' ;; esac
+case "$mode" in check|run) shift ;; *) fail 'usage: adb-root-device.sh check|run [--next] [--susfs] [--disable-modules] [--ignore-device-warning]' ;; esac
 disable_modules=0
 ignore_warning=0
+variant=ksu
+enable_susfs=0
 for option do
     case "$option" in
+        --next) variant=next ;;
+        --susfs) enable_susfs=1 ;;
         --disable-modules) disable_modules=1 ;;
         --ignore-device-warning) ignore_warning=1 ;;
         *) fail "unknown option: $option" ;;
@@ -64,12 +68,23 @@ if [ "$actual_fingerprint" != "$FINGERPRINT" ] || [ "$actual_patch" != "$PATCH" 
     echo 'Device identity warning explicitly overridden; kernel checks remain mandatory.'
 fi
 
-manager=$(dumpsys package me.weishu.kernelsu) || fail 'cannot inspect KernelSU Manager'
-printf '%s\n' "$manager" | grep -Fq 'versionCode=32680' || fail 'KernelSU Manager versionCode 32680 is required'
-printf '%s\n' "$manager" | grep -Fq 'versionName=v3.3.1' || fail 'KernelSU Manager v3.3.1 is required'
+if [ "$variant" = next ]; then
+    manager_package=com.rifsxd.ksunext
+    manager_code=33355
+    manager_version=v3.4.2
+    patched_count=229
+else
+    manager_package=me.weishu.kernelsu
+    manager_code=32767
+    manager_version=v3.3.2
+    patched_count=244
+fi
+manager=$(dumpsys package "$manager_package") || fail "cannot inspect $manager_package"
+printf '%s\n' "$manager" | grep -Fq "versionCode=$manager_code" || fail "$manager_package versionCode $manager_code is required"
+printf '%s\n' "$manager" | grep -Fq "versionName=$manager_version" || fail "$manager_package $manager_version is required"
 [ -d "$DIR" ] || fail "assets missing: $DIR"
 (cd "$DIR" && sha256sum -cs adb-assets.sha256) || fail 'asset SHA-256 verification failed'
-for tool in timer m08_ko_patch ksud; do
+for tool in timer m08_ko_patch "ksud-$variant"; do
     [ -x "$DIR/$tool" ] || fail "not executable: $tool"
 done
 
@@ -88,7 +103,7 @@ if [ "$mode" = check ]; then
 fi
 
 printf '%s\n' "$boot_id" > "$marker" || fail 'cannot write attempt marker'
-rm -f "$KO" "$DIR/kernelsu-patched.ko" || fail 'cannot remove old staged KO'
+rm -f "$KO" "$DIR/kernelsu-patched.ko" "$DIR/susfs-guard-patched.ko" || fail 'cannot remove old staged KO'
 
 echo 'Measuring this boot KASLR slide...'
 leak=$($DIR/timer leak 2>&1) || fail 'slide probe failed; do not retry in this boot'
@@ -98,18 +113,28 @@ slide=$(printf '%s\n' "$leak" | sed -n 's/.*full_slide=\(0x[0-9a-fA-F]*\).*/\1/p
 valid_slide "$slide" || fail 'invalid or missing full KASLR slide'
 
 patched=$DIR/kernelsu-patched.ko
-patch_output=$($DIR/m08_ko_patch "$DIR/kernelsu-original.ko" "$patched" \
+patch_output=$($DIR/m08_ko_patch "$DIR/kernelsu-$variant-original.ko" "$patched" \
     "$DIR/syms.txt" "$slide" "$RELEASE" 2>&1) || fail 'KernelSU patch failed'
 printf '%s\n' "$patch_output"
 printf '%s\n' "$patch_output" | grep -Fq 'TRACK_THRONE=patched' || fail 'throne patch missing'
 printf '%s\n' "$patch_output" | grep -Fq 'NOENFORCE=patched' || fail 'SELinux patch missing'
-printf '%s\n' "$patch_output" | grep -Fq 'PATCHED=227 MISSING=0' || fail 'symbol patch incomplete'
+printf '%s\n' "$patch_output" | grep -Fq "PATCHED=$patched_count MISSING=0" || fail 'symbol patch incomplete'
 check=$($DIR/timer checkko "$patched" "$slide" 2>&1) || fail 'patched KO address check failed'
 printf '%s\n' "$check" | grep -Fq '[checkko] match' || fail 'patched KO address mismatch'
 cp "$patched" "$KO" || fail 'cannot copy KO to loader path'
 cmp -s "$patched" "$KO" || fail 'KO copy mismatch'
 check=$($DIR/timer checkko "$KO" "$slide" 2>&1) || fail 'final KO address check failed'
 printf '%s\n' "$check" | grep -Fq '[checkko] match' || fail 'final KO address mismatch'
+
+guard_patched=$DIR/susfs-guard-patched.ko
+if [ "$enable_susfs" -eq 1 ]; then
+    guard_output=$($DIR/m08_ko_patch "$DIR/susfs-guard-original.ko" "$guard_patched" \
+        "$DIR/syms.txt" "$slide" "$RELEASE" 2>&1) || fail 'SuSFS Guard patch failed'
+    printf '%s\n' "$guard_output"
+    printf '%s\n' "$guard_output" | grep -Fq 'PATCHED=97 MISSING=0' || fail 'SuSFS Guard symbols incomplete'
+    check=$($DIR/timer checkko "$guard_patched" "$slide" 2>&1) || fail 'SuSFS Guard address check failed'
+    printf '%s\n' "$check" | grep -Fq '[checkko] match' || fail 'SuSFS Guard address mismatch'
+fi
 
 echo 'Loading KernelSU LKM...'
 load=$($DIR/timer capload 2>&1) || fail 'capload failed; do not retry in this boot'
@@ -118,13 +143,23 @@ printf '%s\n' "$load" | grep -Fq 'report=1 load_ret=0' || fail 'LKM load result 
 printf '%s\n' "$load" | grep -Fq 'enforce=1' || fail 'SELinux state mismatch after load'
 rm -f "$KO" "$patched" || fail 'loaded, but could not remove boot-specific KO'
 
+if [ "$enable_susfs" -eq 1 ]; then
+    su -c "$DIR/ksud-$variant insmod $guard_patched" || fail 'SuSFS Guard load failed'
+    [ -d /sys/module/susfs_guard_lkm ] || fail 'SuSFS Guard was not detected after load'
+    rm -f "$guard_patched" || fail 'cannot remove boot-specific SuSFS KO'
+fi
+
 if [ "$disable_modules" -eq 1 ]; then
     su -c "sh $DIR/disable_modules.sh mark" || fail 'module disable failed; late-load not started'
 fi
-su -c "$DIR/ksud late-load --allow-shell" || fail 'ksud late-load failed'
+if [ "$variant" = next ]; then
+    su -c "$DIR/ksud-next late-load --allow-shell --package-name com.rifsxd.ksunext" || fail 'ksud late-load failed'
+else
+    su -c "$DIR/ksud-ksu late-load --allow-shell" || fail 'ksud late-load failed'
+fi
 if [ "$disable_modules" -eq 1 ]; then
     su -c "sh $DIR/disable_modules.sh verify" || fail 'module disable markers changed'
 fi
 has_root || fail 'KernelSU uid 0 was not available'
 need "$(getenforce)" Enforcing 'SELinux after load'
-echo 'SUCCESS: KernelSU uid 0, SELinux Enforcing; root lasts until reboot.'
+echo "SUCCESS: $manager_package uid 0, SELinux Enforcing; root lasts until reboot."

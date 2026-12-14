@@ -2048,7 +2048,8 @@ static int patch_ko_symbols(void *ko, struct undef_sym *undefs, int n_undef)
 
 /* A fully prepatched M08 module contains boot-specific absolute addresses.
  * Reject it after a reboot, before finit_module can execute stale pointers. */
-static int validate_m08_prepatched_ko(const void *ko, size_t ko_len)
+static int validate_m08_prepatched_ko(const void *ko, size_t ko_len,
+                                      int allow_guard)
 {
     const Elf64_Ehdr *eh = ko;
     if (ko_len < sizeof(*eh) || eh->e_shentsize != sizeof(Elf64_Shdr) ||
@@ -2076,6 +2077,8 @@ static int validate_m08_prepatched_ko(const void *ko, size_t ko_len)
     const char *strings = (const char *)ko + strtab->sh_offset;
     int matched = 0, init_cred_matched = 0;
     for (size_t i = 1; i < symtab->sh_size / sizeof(*syms); i++) {
+        if (syms[i].st_shndx == SHN_UNDEF && syms[i].st_name != 0)
+            return -1;
         if (syms[i].st_shndx != SHN_ABS ||
             syms[i].st_name >= strtab->sh_size)
             continue;
@@ -2097,7 +2100,10 @@ static int validate_m08_prepatched_ko(const void *ko, size_t ko_len)
             }
         }
     }
-    return matched == KSU_PRERESOLVED_COUNT && init_cred_matched == 1 ? 0 : -1;
+    if (init_cred_matched == 1 &&
+        (matched == 243 || matched == 228))
+        return 0;
+    return allow_guard && init_cred_matched == 0 && matched == 97 ? 0 : -1;
 }
 
 static int load_kernelsu(void)
@@ -2120,11 +2126,11 @@ static int load_kernelsu(void)
     }
     logf("[load] %d undefined symbols to resolve\n", n_undef);
     if (getenv("TIMER_CAPLOAD") && n_undef == 0) {
-        if (validate_m08_prepatched_ko(ko, ko_len)) {
+        if (validate_m08_prepatched_ko(ko, ko_len, 0)) {
             logf("[load] prepatched module addresses do not match this boot; aborting\n");
             free(undefs); free(ko); errno = EINVAL; return -1;
         }
-        logf("[load] 227 prepatched symbols match this boot's slide\n");
+        logf("[load] prepatched symbols match this boot's slide\n");
     }
 
     logf("[load] resolving from pre-resolved symbol table...\n");
@@ -2864,7 +2870,7 @@ int main(int argc, char **argv)
             return 1;
         size_t ko_len = 0;
         void *ko = read_file(argv[2], &ko_len);
-        int ok = ko && validate_m08_prepatched_ko(ko, ko_len) == 0;
+        int ok = ko && validate_m08_prepatched_ko(ko, ko_len, 1) == 0;
         free(ko);
         logf("[checkko] %s for slide %#llx\n", ok ? "match" : "mismatch",
              g_slide);

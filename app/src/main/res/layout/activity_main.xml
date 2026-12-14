@@ -293,6 +293,51 @@
                             android:textColor="?attr/colorOnSurface"
                             android:textIsSelectable="true"
                             android:textSize="12sp" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            style="@style/Widget.ArrowsRoot.InfoLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:labelFor="@id/nextManagerValue"
+                            android:text="@string/label_next_manager" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/nextManagerValue"
+                            style="@style/Widget.ArrowsRoot.InfoValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            style="@style/Widget.ArrowsRoot.InfoLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:labelFor="@id/ksuManagerValue"
+                            android:text="@string/label_ksu_manager" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/ksuManagerValue"
+                            style="@style/Widget.ArrowsRoot.InfoValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            style="@style/Widget.ArrowsRoot.InfoLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:labelFor="@id/susfsValue"
+                            android:text="@string/label_susfs" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/susfsValue"
+                            style="@style/Widget.ArrowsRoot.InfoValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -392,10 +437,43 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/variantGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:checkedButton="@id/ksuChoice"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/ksuChoice"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:text="@string/choice_ksu" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/nextChoice"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:text="@string/choice_next" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/susfsSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/load_susfs" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/rootButton"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/start_root"
                 app:cornerRadius="28dp"
                 app:icon="@drawable/ic_bolt"

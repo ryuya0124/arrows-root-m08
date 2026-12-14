@@ -28,11 +28,13 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -70,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean binding;
     private boolean pendingStart;
     private boolean selectedDisableModules;
+    private String selectedVariant = "ksu";
+    private boolean selectedSusfs;
     private boolean rootActive;
     private boolean pollingActive;
     private String lastStatus = "";
@@ -91,6 +95,9 @@ public class MainActivity extends AppCompatActivity {
     private TextView shizukuValue;
     private TextView selinuxValue;
     private TextView kernelValue;
+    private TextView ksuManagerValue;
+    private TextView nextManagerValue;
+    private TextView susfsValue;
 
     private TextView logText;
     private MaterialButton copyButton;
@@ -100,6 +107,8 @@ public class MainActivity extends AppCompatActivity {
     private MaterialButton safeRootButton;
     private MaterialButton continueButton;
     private MaterialButton cancelWarningButton;
+    private MaterialButtonToggleGroup variantGroup;
+    private MaterialSwitch susfsSwitch;
 
     private final Runnable resetCopyButtonTask = () -> {
         if (isActivityUnavailable()) return;
@@ -253,6 +262,9 @@ public class MainActivity extends AppCompatActivity {
         shizukuValue = findViewById(R.id.shizukuValue);
         selinuxValue = findViewById(R.id.selinuxValue);
         kernelValue = findViewById(R.id.kernelValue);
+        ksuManagerValue = findViewById(R.id.ksuManagerValue);
+        nextManagerValue = findViewById(R.id.nextManagerValue);
+        susfsValue = findViewById(R.id.susfsValue);
 
         logText = findViewById(R.id.logText);
         copyButton = findViewById(R.id.copyButton);
@@ -262,6 +274,8 @@ public class MainActivity extends AppCompatActivity {
         safeRootButton = findViewById(R.id.safeRootButton);
         continueButton = findViewById(R.id.continueButton);
         cancelWarningButton = findViewById(R.id.cancelWarningButton);
+        variantGroup = findViewById(R.id.variantGroup);
+        susfsSwitch = findViewById(R.id.susfsSwitch);
     }
 
     /** システムバーとカットアウトに合わせて上下左右のパディングを適用する。 */
@@ -352,6 +366,8 @@ public class MainActivity extends AppCompatActivity {
     /** root 起動ボタン押下時の Shizuku 状態・権限確認と処理開始を行う。 */
     private void onRootClick(boolean disableModules) {
         selectedDisableModules = disableModules;
+        selectedVariant = variantGroup.getCheckedButtonId() == R.id.nextChoice ? "next" : "ksu";
+        selectedSusfs = susfsSwitch.isChecked();
         pendingStart = true;
         setRootButtonsEnabled(false);
         try {
@@ -385,7 +401,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(
                     new ComponentName(getPackageName(), UserService.class.getName()))
-                    .daemon(false).processNameSuffix("m08").debuggable(false).version(2);
+                    .daemon(false).processNameSuffix("m08").debuggable(false).version(3);
             Shizuku.bindUserService(args, connection);
             setStatus(StatusTone.PROGRESS, R.string.shizuku_connecting_title,
                     R.string.shizuku_connecting_message);
@@ -412,9 +428,12 @@ public class MainActivity extends AppCompatActivity {
         continueButton.setEnabled(false);
         final String apkPath = getPackageCodePath();
         final boolean disableModules = selectedDisableModules;
+        final String variant = selectedVariant;
+        final boolean enableSusfs = selectedSusfs;
         actionExecutor.execute(() -> {
             try {
-                String response = current.start(apkPath, disableModules, ignoreDeviceWarning);
+                String response = current.start(apkPath, disableModules, ignoreDeviceWarning,
+                        variant, enableSusfs);
                 postIfAlive(() -> {
                     if ("started".equals(response)) {
                         setStatus(StatusTone.PROGRESS, R.string.running_title,
@@ -473,6 +492,8 @@ public class MainActivity extends AppCompatActivity {
             refreshInfo();
         } else if (status.startsWith("STATE=WARNING")) {
             selectedDisableModules = status.contains("MODULE_MODE=disabled");
+            selectedVariant = status.contains("ROOT_VARIANT=next") ? "next" : "ksu";
+            selectedSusfs = status.contains("SUSFS=true");
             setStatus(StatusTone.WARNING, R.string.device_mismatch_title,
                     R.string.device_mismatch_message);
             setRootButtonsEnabled(false);
@@ -500,12 +521,9 @@ public class MainActivity extends AppCompatActivity {
         pollExecutor.execute(() -> {
             try {
                 String info = current.info();
-                String kernel = extractValue(info, "kernel");
-                String patch = extractValue(info, "patch");
-                String selinux = extractValue(info, "selinux");
-                String shizukuUid = extractValue(info, "uid");
-                String root = extractValue(info, "root");
-                postIfAlive(() -> applyDeviceInfo(patch, kernel, shizukuUid, selinux, root));
+                postIfAlive(() -> {
+                    if (service == current) applyDeviceInfo(info);
+                });
             } catch (Exception ignored) {
             } finally {
                 infoInFlight.set(false);
@@ -514,17 +532,22 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** 取得した端末情報を構造化レイアウトとバッジに反映する。 */
-    private void applyDeviceInfo(String patch, String kernel, String shizukuUid,
-                                 String selinux, String root) {
+    private void applyDeviceInfo(String info) {
         if (deviceInfoGroup.getVisibility() != View.VISIBLE) {
             TransitionManager.beginDelayedTransition(contentContainer);
             devicePlaceholder.setVisibility(View.GONE);
             deviceInfoGroup.setVisibility(View.VISIBLE);
         }
-        patchValue.setText(patch);
-        shizukuValue.setText(getString(R.string.shizuku_uid_format, shizukuUid));
-        selinuxValue.setText(selinux);
-        kernelValue.setText(kernel);
+        patchValue.setText(extractValue(info, "patch"));
+        shizukuValue.setText(getString(R.string.shizuku_uid_format, extractValue(info, "uid")));
+        selinuxValue.setText(extractValue(info, "selinux"));
+        kernelValue.setText(extractValue(info, "kernel"));
+        ksuManagerValue.setText(managerLabel(extractValue(info, "ksu_manager"), ManagerInfo.KSU));
+        nextManagerValue.setText(managerLabel(extractValue(info, "ksun_manager"), ManagerInfo.NEXT));
+        String susfs = extractValue(info, "susfs");
+        susfsValue.setText("active".equals(susfs) ? R.string.module_detected
+                : "absent".equals(susfs) ? R.string.not_detected : R.string.root_unknown);
+        String root = extractValue(info, "root");
         updateRootStateBadge(root);
 
         if ("active".equals(root)) {
@@ -543,6 +566,14 @@ public class MainActivity extends AppCompatActivity {
                 setRootButtonsEnabled(true);
             }
         }
+    }
+
+    private String managerLabel(String status, ManagerInfo manager) {
+        if (manager.displayVersion().equals(status)) return status;
+        if (ManagerInfo.MISMATCH.equals(status)) {
+            return getString(R.string.manager_mismatch, manager.displayVersion());
+        }
+        return getString("absent".equals(status) ? R.string.not_detected : R.string.root_unknown);
     }
 
     /** KernelSU root 状態バッジの表示文言と配色を更新する。 */
@@ -727,6 +758,10 @@ public class MainActivity extends AppCompatActivity {
     private void setRootButtonsEnabled(boolean enabled) {
         rootButton.setEnabled(enabled);
         safeRootButton.setEnabled(enabled);
+        variantGroup.setEnabled(enabled);
+        for (int i = 0; i < variantGroup.getChildCount(); i++)
+            variantGroup.getChildAt(i).setEnabled(enabled);
+        susfsSwitch.setEnabled(enabled);
     }
 
     private static ExecutorService createSingleExecutor(String threadName) {

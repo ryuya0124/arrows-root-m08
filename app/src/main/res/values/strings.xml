@@ -8,7 +8,13 @@
     <string name="checking_connection">接続を確認中</string>
     <string name="checking_shizuku">Shizukuの状態を確認しています。</string>
     <string name="device_environment">端末と環境</string>
-    <string name="device_placeholder">M08  ·  2026-11-01 パッチ\nKernelSU Manager v3.3.1 とShizukuが必要</string>
+    <string name="device_placeholder">Shizuku に接続すると端末情報を表示します。</string>
+    <string name="label_ksu_manager">KernelSU Manager</string>
+    <string name="label_next_manager">KernelSU Next Manager</string>
+    <string name="label_susfs">SuSFS Guard LKM</string>
+    <string name="manager_mismatch">インストール済み（%1$s とは異なるバージョン）</string>
+    <string name="not_detected">未検出</string>
+    <string name="module_detected">検出済み</string>
     <string name="execution_log">実行ログ</string>
     <string name="waiting">待機中</string>
     <string name="copy_log">ログをコピー</string>
@@ -20,7 +26,10 @@
     <string name="label_root_state">KernelSU root</string>
     <string name="shizuku_uid_format">uid %1$s</string>
     <string name="version_format">v%1$s</string>
-    <string name="start_root">root と KernelSU を起動</string>
+    <string name="start_root">選択したrootを起動</string>
+    <string name="choice_ksu">KernelSU</string>
+    <string name="choice_next">KernelSU Next</string>
+    <string name="load_susfs">SuSFS Guardをロード</string>
     <string name="start_without_modules">全モジュール無効でroot起動</string>
     <string name="ignore_warning">警告を無視して続行</string>
     <string name="cancel_warning">実行を取りやめる</string>
