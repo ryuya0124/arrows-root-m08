@@ -4,6 +4,14 @@
 
 A temporary root app for FCNT arrows Alpha (M08). Select KernelSU v3.3.2 or KernelSU Next v3.4.2, and optionally load SuSFS Guard LKM. It does not unlock the bootloader or alter the boot image. Root ends on reboot.
 
+## What it can do
+
+- After setting up Shizuku in ADB shell mode, start temporary KernelSU or KernelSU Next root from the app. KernelSU Next is selected by default.
+- Load SuSFS Guard LKM alongside root. It is enabled by default, and the app shows whether Guard was detected after loading.
+- Start root with all KernelSU modules disabled using the dedicated button.
+- Check the selected Manager's installation and version and the device requirements before startup, then show the current root and SuSFS Guard status.
+- Use ADB commands from a PC to attempt the same temporary root without Shizuku.
+
 The supported M08 runs Android 16, build `W1VH36H.80-34-2-2-1-12-4`, security patch 2026-11-01, and kernel `6.1.157-android14-11-g14047afecd8b-ab16012876`. A different fingerprint or patch requires an explicit warning override. The kernel, locked bootloader, and SELinux checks remain mandatory. A failed root attempt may reboot the device.
 
 ## Use

@@ -4,6 +4,14 @@
 
 FCNT arrows Alpha（M08）向けの一時rootアプリです。KernelSU v3.3.2またはKernelSU Next v3.4.2を選び、必要ならSuSFS Guard LKMもロードできます。bootloader解除とbootイメージの書き換えは行いません。rootは再起動で消えます。
 
+## できること
+
+- ShizukuのADB shellモードを準備した後、アプリのボタンからKernelSUまたはKernelSU Nextの一時rootを起動できます。初期選択はKernelSU Nextです。
+- root起動時にSuSFS Guard LKMを一緒にロードできます。初期設定はオンで、ロード後はアプリに検出状態を表示します。
+- 「全モジュール無効でroot起動」を選ぶと、KernelSUの全モジュールを無効にして起動できます。
+- 起動前に選択したManagerの有無・バージョンと端末条件を確認し、現在のrootとSuSFS Guardの状態を表示します。
+- Shizukuを使わず、PCからADBコマンドで同じ一時root起動を試せます。
+
 対応するのは、Android 16、ビルド`W1VH36H.80-34-2-2-1-12-4`、2026-11-01セキュリティパッチ、カーネル`6.1.157-android14-11-g14047afecd8b-ab16012876`のM08です。異なるfingerprintやパッチは警告後に続行できますが、カーネル・bootloaderロック・SELinuxの確認は必須です。root起動に失敗すると端末が再起動する可能性があります。
 
 ## 使い方
