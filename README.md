@@ -11,10 +11,12 @@ FCNT arrows Alpha（M08）向けの一時rootアプリです。KernelSU v3.3.2�
 1. [リリース](https://github.com/ryuya0124/arrows-root-m08/releases)からAPKをインストールします。
 2. [KernelSU Manager v3.3.2](https://github.com/tiann/KernelSU/releases/tag/v3.3.2)か[KernelSU Next Manager v3.4.2](https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2)をインストールします。
 3. [Shizuku](https://shizuku.rikka.app/guide/setup/)をADB shellモードで起動し、アプリに権限を許可します。
-4. アプリでManagerと同じKernelSUの種類を選びます。SuSFS Guardを使う場合はスイッチをオンにします。
+4. 初期選択はKernelSU NextとSuSFS Guardオンです。KernelSUを使う場合やGuardを外す場合は変更します。
 5. 「選択したrootを起動」を押します。全モジュールを無効にして起動する場合は専用ボタンを押します。
 
-既にrootが有効な場合、アプリは状態を表示し、現在のrootとモジュールには触れません。SuSFSの状態表示はGuardのモジュールが見えるかだけを示します。SuSFSの設定操作は各Managerではなく、対応する`ksud`やSuSFS向けツールから行います。公式KernelSU ManagerにはSuSFS専用の設定画面はありません。
+起動ボタンを押すと、選択したManagerのインストールと対応バージョンを確認します。不足や版違いがあれば画面に表示し、root起動は始めません。
+
+既にrootが有効な場合、アプリは状態を表示し、現在のrootとモジュールには触れません。SuSFSの状態表示はroot権限でGuardの存在を確認します。SuSFSの設定操作は対応する`ksud`やSuSFS向けツールから行います。公式KernelSU ManagerにはSuSFS専用の設定画面はありません。
 
 全モジュール無効起動は各モジュールに`disable`ファイルを作ります。再起動後も無効状態が残るため、再び使う際はManagerで個別に有効にしてください。
 

@@ -10,16 +10,18 @@
 
 ## 起動経路
 
-1. uid、カーネル、bootloaderロック、SELinux、fingerprint、セキュリティパッチ、Manager版、アセットのSHA-256を検査する。fingerprintとパッチだけは警告後に明示的に続行できる。
+1. アプリは起動ボタン押下時にPackageManagerで選択したManagerのインストール・`versionName`・`longVersionCode`を確認する。Androidのpackage visibilityには2パッケージを明示する。UserServiceもuid、カーネル、bootloaderロック、SELinux、fingerprint、セキュリティパッチ、Manager版、アセットのSHA-256を再検査する。fingerprintとパッチだけは警告後に明示的に続行できる。
 2. boot IDごとに1回の試行記録を作り、`timer leak`でKASLR slideを測る。
 3. `m08_ko_patch`で選択した公式KOをM08のvermagicと現在のslideに合わせる。`track_throne`の`init_cred`参照と`setenforce`呼び出しを修正し、KernelSUは244、Nextは229シンボルを解決する。
 4. `timer checkko`で絶対アドレスを照合し、`timer capload`でKOをロードする。ロード用の起動固有KOは削除する。
-5. SuSFSを選択した場合はGuardを同様にパッチし、97シンボルを解決して`timer checkko`で確認した後、選択した`ksud insmod`でロードする。`/sys/module/susfs_guard_lkm`を確認して起動固有KOを削除する。
+5. SuSFSを選択した場合はGuardを同様にパッチし、97シンボルを解決して`timer checkko`で確認した後、選択した`ksud insmod`でロードする。Guardはshellから自分の`/sys/module`を隠すため、`su -c test -d /sys/module/susfs_guard_lkm`で確認して起動固有KOを削除する。
 6. 全モジュール無効起動の場合は`disable_modules.sh mark`を実行する。次に選択した`ksud late-load --allow-shell`を実行し、必要に応じて無効化の印を再確認する。最後に`su -c id`とSELinux Enforcingを確認する。
 
 `timer checkko`は未解決シンボルの残存を拒否し、KernelSU 243＋`init_cred`、Next 228＋`init_cred`、Guard 97のアドレスを照合する。`timer capload`はGuardを受け付けない。警告画面では起動モードとSuSFS設定を固定し、boot IDが変わった場合は続行を拒否する。
 
-公式KOのvermagicはM08と異なる。`m08_ko_patch`は元ファイルを改変せず一時コピーを修正する。ただしvermagicとシンボルが一致してもカーネル内部ABIやフックの互換性は保証できない。SuSFS GuardはGKI 6.1.166向けの配布物であり、M08の6.1.157での実ロードは未確認。現在のrootを保持するため、今回の更新では`timer leak`、`timer capload`、Guardロード、再起動を実機で実行していない。
+公式KOのvermagicはM08と異なる。`m08_ko_patch`は元ファイルを改変せず一時コピーを修正する。シンボルの照合はこのカーネルビルドに固定している。Guardはshellから`/sys/module`、`/proc/susfs_*`、`/proc/modules`の自身の情報を隠す。root権限ではモジュールとprocエントリを確認できる。
+
+[KernelSU + SUSFS を使おう](https://note.com/kks839/n/n95acbe295208)は従来のカーネル組込み型SUSFSと`susfs4ksu-module`の手順。M08ではBLUをしないためGuard LKMを使い、その手順のkernel flashや旧モジュールの導入をそのまま適用しない。Guardは`ksud-next susfs version/variant/features/support`で確認できる。
 
 ## ソースと再現ビルド
 
@@ -40,9 +42,17 @@ python3 scripts/package.py
 
 ## 確認した範囲
 
-ホスト上で3種類のKOをパッチした結果はそれぞれ`PATCHED=244/229/97 MISSING=0`。M08上では`timer checkko`が3つの修正済みKOを指定slideで受け付け、異なるslideを拒否した。検査用KOは削除済み。Gradleの`assembleDebug`は成功した。端末のboot IDは`3ba3cf9d-341b-4081-91fe-659efc092f15`のままで、`su -c id`はuid 0、`u:r:ksu:s0`を返した。
+ホスト上で3種類のKOをパッチした結果はそれぞれ`PATCHED=244/229/97 MISSING=0`。M08上では`timer checkko`が3つの修正済みKOを指定slideで受け付け、異なるslideを拒否した。
 
-旧版のKernelSU v3.3.1での未rootからの起動履歴はあるが、新版2種類とSuSFSの実ロード結果には外挿しない。ADBスクリプトの`run`も未rootからは未実行。UIのGuard検出はモジュールの存在だけを示す。
+2026-12-14、boot ID `a3203e3a-9cfd-44bc-8130-1a132fa924a1`の未root状態からADB経路のKernelSU v3.3.2＋Guardを起動した。`capload`は`report=1 load_ret=0 enforce=1`、Guardの`insmod`も成功。v0.5.0のshell権限によるGuard存在確認はself-hideで失敗し、スクリプトは`late-load`前に停止した。既存のrootを使って同じbootで`ksud-ksu late-load --allow-shell`だけ実行し、Managerに`32767-7`の動作中を確認した。Guardはroot権限で存在を確認し、`ksud-next susfs version/variant/features/support`が`v2.3.0`、`GKI`、主要機能、`Supported`を返した。
+
+次のboot ID `2ee094b2-e3e8-42c9-95e4-19fbd7dd080b`でADB経路のKernelSU Next v3.4.2＋Guardを起動した。`capload`、Guardのロード、`ksud-next late-load`を含むスクリプト全体が`SUCCESS`で完了した。`su -c id`はuid 0／`u:r:ksu:s0`、SELinuxはEnforcing、Guardはroot権限で検出され、`ksud-next susfs`は`v2.3.0`／`GKI`／`Supported`を返した。実機のNext ManagerにもSuSFS v2.3.0 GKIの対応表示が出た。
+
+boot ID `fa495e2d-c461-4d95-8542-5d2b3e8e215b`では未rootからアプリのボタン経路を実行した。Shizukuをshell uid 2000で起動し、初期選択のNext＋Guardで起動した結果、再起動せずuid 0／`u:r:ksu:s0`、SELinux Enforcing、Guard検出、`ksud-next susfs version` v2.3.0／`support` Supportedを確認した。Shizukuの再接続でUserServiceが作り直されると実行状態がIDLEに戻る問題は、既存rootを観測してSUCCESSにする処理で修正した。更新版アプリでは実機の表示が「KernelSU動作中」、SuSFS Guard「検出済み」、`STATE=SUCCESS`になった。
+
+この端末のShizuku 13.6.0のADBスターターは圧縮済みAPK内の`librish.so`を直接読み込めず、`UnsatisfiedLinkError`で停止した。検証時は抽出済み`lib/arm64/librish.so`を`-Dshizuku.library.path`に指定してshellユーザーからサーバーを起動した。root起動後に重複したShizukuサーバーは両プロセスを停止して単一サーバーで再接続した。UIのGuard表示はroot権限でモジュールの存在を確認するもので、個々のSuSFSフックの挙動までは判定しない。
+
+v0.5.1ではボタン押下時のManager確認も追加した。実機の両Managerは要求版と一致した。API 37エミュレーターにManagerを入れず、初期選択のNextでボタンを押すと「Install KernelSU Next Manager v3.4.2 (33355) first.」と表示され、Shizukuやroot起動に進まなかった。
 
 ## ライセンス
 

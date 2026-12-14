@@ -20,6 +20,11 @@ enum ManagerInfo {
         return versionName + " (" + versionCode + ")";
     }
 
+    boolean matches(String installedName, long installedCode) {
+        return versionName.equals(installedName)
+                && versionCode.equals(Long.toString(installedCode));
+    }
+
     /** 別パッケージや過去の版の情報を混ぜず、対象の先頭のレコードだけを読む。 */
     String statusFromDump(String dump) {
         String header = "Package [" + packageName + "]";

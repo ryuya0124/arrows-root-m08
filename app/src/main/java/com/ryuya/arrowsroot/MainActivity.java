@@ -72,8 +72,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean binding;
     private boolean pendingStart;
     private boolean selectedDisableModules;
-    private String selectedVariant = "ksu";
-    private boolean selectedSusfs;
+    private String selectedVariant = "next";
+    private boolean selectedSusfs = true;
     private boolean rootActive;
     private boolean pollingActive;
     private String lastStatus = "";
@@ -368,6 +368,7 @@ public class MainActivity extends AppCompatActivity {
         selectedDisableModules = disableModules;
         selectedVariant = variantGroup.getCheckedButtonId() == R.id.nextChoice ? "next" : "ksu";
         selectedSusfs = susfsSwitch.isChecked();
+        if (!checkSelectedManager()) return;
         pendingStart = true;
         setRootButtonsEnabled(false);
         try {
@@ -392,6 +393,28 @@ public class MainActivity extends AppCompatActivity {
             setRootButtonsEnabled(true);
             setStatus(StatusTone.ERROR, R.string.shizuku_connect_fail_title, e.getMessage());
         }
+    }
+
+    /** ボタン押下時に、選択したKOに対応するManagerの導入と版を確認する。 */
+    private boolean checkSelectedManager() {
+        ManagerInfo manager = "next".equals(selectedVariant) ? ManagerInfo.NEXT : ManagerInfo.KSU;
+        int nameRes = manager == ManagerInfo.NEXT ? R.string.choice_next : R.string.choice_ksu;
+        String name = getString(nameRes);
+        String message;
+        try {
+            PackageInfo installed = getPackageManager().getPackageInfo(manager.packageName,
+                    PackageManager.PackageInfoFlags.of(0));
+            if (manager.matches(installed.versionName, installed.getLongVersionCode())) return true;
+            message = getString(R.string.manager_wrong_version, name, manager.displayVersion(),
+                    String.valueOf(installed.versionName), installed.getLongVersionCode());
+        } catch (PackageManager.NameNotFoundException e) {
+            message = getString(R.string.manager_not_installed, name, manager.displayVersion());
+        } catch (Exception e) {
+            message = getString(R.string.manager_check_failed, name, e.getMessage());
+        }
+        setStatus(StatusTone.WARNING, R.string.start_rejected_title, message);
+        logText.setText(message);
+        return false;
     }
 
     /** Shizuku UserService へバインドする。 */

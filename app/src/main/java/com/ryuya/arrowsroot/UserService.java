@@ -88,17 +88,25 @@ public class UserService extends IUserService.Stub {
 
     @Override public String info() {
         try {
+            String selinux = run(8, "getenforce").output.trim();
+            boolean rootActive = hasKsuRoot();
+            if (rootActive && "Enforcing".equals(selinux)) observeActiveRoot();
             return "uid=" + Os.getuid() + "\n" +
                     "kernel=" + run(8, "uname", "-r").output.trim() + "\n" +
                     "fingerprint=" + run(8, "getprop", "ro.build.fingerprint").output.trim() + "\n" +
                     "patch=" + run(8, "getprop", "ro.build.version.security_patch").output.trim() + "\n" +
-                    "selinux=" + run(8, "getenforce").output.trim() + "\n" +
-                    "root=" + (hasKsuRoot() ? "active" : "absent") + "\n" +
+                    "selinux=" + selinux + "\n" +
+                    "root=" + (rootActive ? "active" : "absent") + "\n" +
                     "ksu_manager=" + managerStatus(ManagerInfo.KSU) + "\n" +
                     "ksun_manager=" + managerStatus(ManagerInfo.NEXT) + "\n" +
-                    "susfs=" + (new File("/sys/module/susfs_guard_lkm").isDirectory()
-                            ? "active" : "absent");
+                    "susfs=" + (hasSusfsGuard() ? "active" : "absent");
         } catch (Exception e) { return "info error: " + e; }
+    }
+
+    private synchronized void observeActiveRoot() {
+        if (!state.equals("IDLE")) return;
+        append("KernelSU root already active on this boot");
+        state = "SUCCESS";
     }
 
     private static String managerStatus(ManagerInfo manager) {
@@ -235,7 +243,7 @@ public class UserService extends IUserService.Stub {
                 append("Loading SuSFS Guard LKM");
                 Result guardLoad = run(45, "su", "-c", ksud + " insmod " + guardPatched);
                 append(guardLoad.output);
-                require(guardLoad.exit == 0 && new File("/sys/module/susfs_guard_lkm").isDirectory(),
+                require(guardLoad.exit == 0 && hasSusfsGuard(),
                         "SuSFS Guard did not load");
                 require(new File(guardPatched).delete(), "cannot remove boot-specific SuSFS KO");
             }
@@ -275,6 +283,13 @@ public class UserService extends IUserService.Stub {
             Result result = run(15, "su", "-c", "id");
             return result.exit == 0 && result.output.contains("uid=0(root)")
                     && result.output.contains("u:r:ksu:s0");
+        } catch (Exception e) { return false; }
+    }
+
+    private static boolean hasSusfsGuard() {
+        try {
+            // Guard hides its module directory from shell, including Shizuku's uid 2000.
+            return run(8, "su", "-c", "test -d /sys/module/susfs_guard_lkm").exit == 0;
         } catch (Exception e) { return false; }
     }
 

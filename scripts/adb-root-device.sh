@@ -145,7 +145,7 @@ rm -f "$KO" "$patched" || fail 'loaded, but could not remove boot-specific KO'
 
 if [ "$enable_susfs" -eq 1 ]; then
     su -c "$DIR/ksud-$variant insmod $guard_patched" || fail 'SuSFS Guard load failed'
-    [ -d /sys/module/susfs_guard_lkm ] || fail 'SuSFS Guard was not detected after load'
+    su -c 'test -d /sys/module/susfs_guard_lkm' || fail 'SuSFS Guard was not detected after load'
     rm -f "$guard_patched" || fail 'cannot remove boot-specific SuSFS KO'
 fi
 

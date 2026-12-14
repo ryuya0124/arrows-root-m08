@@ -13,6 +13,9 @@
     <string name="label_next_manager">KernelSU Next Manager</string>
     <string name="label_susfs">SuSFS Guard LKM</string>
     <string name="manager_mismatch">Installed (version differs from %1$s)</string>
+    <string name="manager_not_installed">Install %1$s Manager %2$s first.</string>
+    <string name="manager_wrong_version">%1$s Manager %2$s is required. Installed: %3$s (%4$d)</string>
+    <string name="manager_check_failed">Could not check %1$s Manager: %2$s</string>
     <string name="not_detected">Not detected</string>
     <string name="module_detected">Detected</string>
     <string name="execution_log">Execution log</string>

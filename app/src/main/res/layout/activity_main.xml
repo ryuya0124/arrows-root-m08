@@ -441,7 +441,7 @@
                 android:id="@+id/variantGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:checkedButton="@id/ksuChoice"
+                app:checkedButton="@id/nextChoice"
                 app:selectionRequired="true"
                 app:singleSelection="true">
 
@@ -467,6 +467,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:checked="true"
                 android:text="@string/load_susfs" />
 
             <com.google.android.material.button.MaterialButton

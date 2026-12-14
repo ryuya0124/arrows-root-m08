@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <queries>
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.rifsxd.ksunext" />
+    </queries>
     <application android:allowBackup="false" android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.arrowsRoot">
