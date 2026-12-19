@@ -30,6 +30,6 @@ FCNT arrows Alpha（M08）向けの一時rootアプリです。KernelSU v3.3.2�
 
 ## Shizukuを使わない場合
 
-PCのADB shellから同梱ツールを使用できます。ソース入りZIPを展開し、[ADB手順](docs/ADB.md)に従ってください。`check`で事前確認してから、起動する場合だけ`run`を実行します。このADBスクリプトは標準パッケージ名のManagerを対象とし、spoofed版の自動検出はアプリ内のShizuku経路で利用できます。
+PCのADB shellから同梱ツールを使用できます。ソース入りZIPを展開し、[ADB手順](docs/ADB.md)に従ってください。`manager --next`で公式spoofed版を含むManagerの検出だけを確認でき、`check`で端末条件も事前確認できます。起動する場合だけ`run`を実行します。
 
 開発・ビルド・技術的な制約は[開発者向け文書](docs/DEVELOPMENT.md)にあります。画面はMaterial 3と日本語・英語に対応しています。

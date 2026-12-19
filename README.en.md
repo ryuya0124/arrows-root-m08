@@ -30,6 +30,6 @@ Disabling all modules creates a `disable` file in each module. They remain disab
 
 ## Without Shizuku
 
-Use the bundled tools from a PC's ADB shell. Extract the source bundle ZIP and follow the [ADB guide](docs/ADB.en.md). Run `check` first; only `run` starts a root attempt. The ADB script expects the standard Manager package name; automatic spoofed Manager discovery is available in the app's Shizuku path.
+Use the bundled tools from a PC's ADB shell. Extract the source bundle ZIP and follow the [ADB guide](docs/ADB.en.md). `manager --next` checks Manager detection, including the official spoofed build, without starting root. Run `check` for the device preflight; only `run` starts a root attempt.
 
 See the [developer documentation](docs/DEVELOPMENT.md) for build details and technical limitations. The app uses Material 3 and supports Japanese and English.

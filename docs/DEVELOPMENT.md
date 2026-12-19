@@ -56,6 +56,8 @@ v0.5.1ではボタン押下時のManager確認も追加した。実機の両Mana
 
 v0.5.2では公式v3.4.2の通常版・spoofed版APKを取得し、`apksigner`で両者の証明書SHA-256が一致すること、`aapt`でspoofed版のパッケージ名が`kqvdie.zeykvw.hpbcyd`、版が`v3.4.2-spoofed (33355)`であることを確認した。API 37エミュレーターではこのAPKを一時インストールし、`am start -n kqvdie.zeykvw.hpbcyd/.ui.MainActivity`で起動できた。暗黙的な`am start -a MAIN -c LAUNCHER -p ...`は起動できなかったため、アプリではPackageManagerが解決した明示的コンポーネントを使用する。デバッグビルドだけにパッケージ列挙権限を与えた計測テストは`ManagerDiscovery`から`kqvdie.zeykvw.hpbcyd`と`v3.4.2-spoofed`を返して成功した。アダプティブアイコンはエミュレーターのランチャーで表示を確認した。M08実機でのspoofed版root起動は未検証。
 
+v0.5.3ではADBスクリプトにもspoofed版の検出を追加した。`manager --next`はカーネル条件やroot状態に触れずManagerだけを調べる。候補を版コード33355で絞り、版名`v3.4.2-spoofed`と、同梱`ksud-next debug get-sign`が返す署名証明書SHA-256を検証する。`ksud-next`自体のSHA-256も固定値と照合する。API 37エミュレーターで公式spoofed版のランダムなパッケージ名を検出し、同じAPKをデバッグ鍵で再署名したものは拒否した。M08実機では標準版Managerを検出した。いずれの確認もroot取得処理は実行していない。ADB経路でspoofed版を使ったroot起動は未検証。
+
 ## ライセンス
 
 `native/timer.c`と`native/kbuilds*`はローカルのTimerRoot作業から採用し、MITライセンスを`native/LICENSE`に含める。`native/m08_ko_patch.c`は[上流のMITコード](https://github.com/woshigenm/CVE-2026-98260/commit/a3626e92f241df7fd438705da12de81f39ae669b)に基づく。アプリ独自コードはルートの`LICENSE`（MIT）。KernelSUとKernelSU Nextの`ksud`はGPL-3.0、kernelとGuardはGPL-2.0。ライセンス全文は`third_party/`に含める。stock ROM、bootイメージ、個人データや端末固有の鍵は配布しない。
