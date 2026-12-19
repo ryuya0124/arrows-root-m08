@@ -180,7 +180,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="72dp"
-                            android:checked="true"
+                            android:visibility="gone"
                             android:gravity="center_vertical|start"
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
@@ -192,6 +192,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="72dp"
+                            android:visibility="gone"
                             android:gravity="center_vertical|start"
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
@@ -203,6 +204,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="72dp"
+                            android:visibility="gone"
                             android:gravity="center_vertical|start"
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
@@ -214,6 +216,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="72dp"
+                            android:visibility="gone"
                             android:gravity="center_vertical|start"
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
@@ -225,12 +228,21 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="72dp"
+                            android:visibility="gone"
                             android:gravity="center_vertical|start"
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
                             android:text="@string/choice_ksu_detail"
                             android:textSize="14sp" />
                     </RadioGroup>
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/managerEmptyView"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/manager_list_waiting"
+                        android:textAppearance="?attr/textAppearanceBodyMedium" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

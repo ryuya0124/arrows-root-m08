@@ -54,9 +54,8 @@ final class ManagerDiscovery {
     static Result find(PackageManager pm, ManagerInfo manager) {
         Result mismatch = findStandard(pm, manager);
         if (mismatch.ready) return mismatch;
-        // When the standard Next package is installed, the kernel may crown it
-        // instead of a spoofed Manager. Do not select a second Manager that
-        // cannot receive superuser access.
+        // Generic status probes prefer the standard package. Explicit UI choices
+        // use findStandard or findSpoofed and then set the selected manager app ID.
         if (manager == ManagerInfo.KSU || mismatch.found) return mismatch;
 
         Result spoofed = findSpoofed(pm, manager);

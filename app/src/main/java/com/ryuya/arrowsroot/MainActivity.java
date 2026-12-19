@@ -75,8 +75,7 @@ public class MainActivity extends AppCompatActivity {
     private String selectedVariant = "next";
     private boolean selectedSpoofedManager;
     private boolean managerChoiceInitialized;
-    private boolean spoofed5Selectable;
-    private boolean spoofed7Selectable;
+    private boolean hasCompatibleManager;
     private boolean selectedSusfs = true;
     private boolean rootActive;
     private boolean pollingActive;
@@ -112,6 +111,7 @@ public class MainActivity extends AppCompatActivity {
     private MaterialButton continueButton;
     private MaterialButton cancelWarningButton;
     private RadioGroup variantGroup;
+    private TextView managerEmptyView;
     private MaterialSwitch susfsSwitch;
 
     private final Runnable resetCopyButtonTask = () -> {
@@ -279,6 +279,7 @@ public class MainActivity extends AppCompatActivity {
         continueButton = findViewById(R.id.continueButton);
         cancelWarningButton = findViewById(R.id.cancelWarningButton);
         variantGroup = findViewById(R.id.variantGroup);
+        managerEmptyView = findViewById(R.id.managerEmptyView);
         susfsSwitch = findViewById(R.id.susfsSwitch);
     }
 
@@ -559,11 +560,20 @@ public class MainActivity extends AppCompatActivity {
         String next5Spoofed = extractValue(info, "ksun_spoofed_manager");
         String next7Spoofed = extractValue(info, "ksun7_spoofed_manager");
         String standardCode = extractValue(info, "ksun_standard_code");
-        boolean standardPresent = !"absent".equals(standardCode);
         boolean spoofed5Ready = managerReady(next5Spoofed, ManagerInfo.NEXT);
         boolean spoofed7Ready = managerReady(next7Spoofed, ManagerInfo.NEXT7);
-        spoofed5Selectable = spoofed5Ready && !standardPresent;
-        spoofed7Selectable = spoofed7Ready && !standardPresent;
+        boolean standard5Ready = ManagerInfo.NEXT.displayVersion().equals(next5);
+        boolean standard7Ready = ManagerInfo.NEXT7.displayVersion().equals(next7);
+        boolean ksuReady = managerReady(extractValue(info, "ksu_manager"), ManagerInfo.KSU);
+        findViewById(R.id.nextChoice).setVisibility(standard5Ready ? View.VISIBLE : View.GONE);
+        findViewById(R.id.nextSpoofedChoice).setVisibility(spoofed5Ready ? View.VISIBLE : View.GONE);
+        findViewById(R.id.next7Choice).setVisibility(standard7Ready ? View.VISIBLE : View.GONE);
+        findViewById(R.id.next7SpoofedChoice).setVisibility(spoofed7Ready ? View.VISIBLE : View.GONE);
+        findViewById(R.id.ksuChoice).setVisibility(ksuReady ? View.VISIBLE : View.GONE);
+        hasCompatibleManager = standard5Ready || spoofed5Ready || standard7Ready
+                || spoofed7Ready || ksuReady;
+        managerEmptyView.setVisibility(hasCompatibleManager ? View.GONE : View.VISIBLE);
+        if (!hasCompatibleManager) managerEmptyView.setText(R.string.manager_list_empty);
         String standardSummary = "33355".equals(standardCode)
                 ? getString(R.string.manager_summary_uapi, 5, 33355)
                 : "33764".equals(standardCode)
@@ -577,37 +587,32 @@ public class MainActivity extends AppCompatActivity {
                 : getString(R.string.not_detected);
         nextManagerValue.setText(getString(R.string.manager_summary,
                 standardSummary, spoofedSummary));
-        ((TextView) findViewById(R.id.nextSpoofedChoice)).setText(
-                getString(R.string.choice_next5_spoofed_detail)
-                        + (spoofed5Ready && standardPresent ? "\n" +
-                        getString(R.string.spoofed_choice_blocked) : ""));
-        ((TextView) findViewById(R.id.next7SpoofedChoice)).setText(
-                getString(R.string.choice_next7_spoofed_detail)
-                        + (spoofed7Ready && standardPresent ? "\n" +
-                        getString(R.string.spoofed_choice_blocked) : ""));
-        if (!managerChoiceInitialized) {
+        String root = extractValue(info, "root");
+        String activeManager = extractValue(info, "active_manager");
+        int activeChoice = "next7_spoofed".equals(activeManager) ? R.id.next7SpoofedChoice
+                : "next_spoofed".equals(activeManager) ? R.id.nextSpoofedChoice
+                : "next7".equals(activeManager) ? R.id.next7Choice
+                : "next".equals(activeManager) ? R.id.nextChoice : View.NO_ID;
+        if ("active".equals(root) && activeChoice != View.NO_ID
+                && findViewById(activeChoice).getVisibility() == View.VISIBLE) {
             managerChoiceInitialized = true;
-            boolean ksuReady = managerReady(extractValue(info, "ksu_manager"), ManagerInfo.KSU);
-            if (ManagerInfo.NEXT7.displayVersion().equals(next7))
+            variantGroup.check(activeChoice);
+        } else if (!managerChoiceInitialized
+                || variantGroup.getCheckedRadioButtonId() == View.NO_ID
+                || findViewById(variantGroup.getCheckedRadioButtonId()).getVisibility() != View.VISIBLE) {
+            managerChoiceInitialized = true;
+            if (standard7Ready)
                 variantGroup.check(R.id.next7Choice);
-            else if (ManagerInfo.NEXT.displayVersion().equals(next5))
+            else if (spoofed7Ready) variantGroup.check(R.id.next7SpoofedChoice);
+            else if (standard5Ready)
                 variantGroup.check(R.id.nextChoice);
-            else if (spoofed7Selectable) variantGroup.check(R.id.next7SpoofedChoice);
-            else if (spoofed5Selectable) variantGroup.check(R.id.nextSpoofedChoice);
+            else if (spoofed5Ready) variantGroup.check(R.id.nextSpoofedChoice);
             else if (ksuReady) variantGroup.check(R.id.ksuChoice);
-        } else if (variantGroup.getCheckedRadioButtonId() == R.id.nextSpoofedChoice
-                && !spoofed5Selectable) {
-            variantGroup.check(ManagerInfo.NEXT7.displayVersion().equals(next7)
-                    ? R.id.next7Choice : R.id.nextChoice);
-        } else if (variantGroup.getCheckedRadioButtonId() == R.id.next7SpoofedChoice
-                && !spoofed7Selectable) {
-            variantGroup.check(ManagerInfo.NEXT7.displayVersion().equals(next7)
-                    ? R.id.next7Choice : R.id.nextChoice);
+            else variantGroup.clearCheck();
         }
         String susfs = extractValue(info, "susfs");
         susfsValue.setText("active".equals(susfs) ? R.string.module_detected
                 : "absent".equals(susfs) ? R.string.not_detected : R.string.root_unknown);
-        String root = extractValue(info, "root");
         updateRootStateBadge(root);
 
         if ("active".equals(root)) {
@@ -831,7 +836,6 @@ public class MainActivity extends AppCompatActivity {
                     response.substring("manager_check_failed|".length()));
         }
         switch (response) {
-            case "manager_conflict": return getString(R.string.manager_conflict);
             case "already running": return getString(R.string.already_running);
             case "already succeeded": return getString(R.string.already_succeeded);
             case "one attempt already made in this service":
@@ -847,13 +851,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setRootButtonsEnabled(boolean enabled) {
-        rootButton.setEnabled(enabled);
-        safeRootButton.setEnabled(enabled);
+        rootButton.setEnabled(enabled && hasCompatibleManager);
+        safeRootButton.setEnabled(enabled && hasCompatibleManager);
         variantGroup.setEnabled(enabled);
         for (int i = 0; i < variantGroup.getChildCount(); i++)
-            variantGroup.getChildAt(i).setEnabled(enabled);
-        findViewById(R.id.nextSpoofedChoice).setEnabled(enabled && spoofed5Selectable);
-        findViewById(R.id.next7SpoofedChoice).setEnabled(enabled && spoofed7Selectable);
+            variantGroup.getChildAt(i).setEnabled(enabled
+                    && variantGroup.getChildAt(i).getVisibility() == View.VISIBLE);
         susfsSwitch.setEnabled(enabled);
     }
 

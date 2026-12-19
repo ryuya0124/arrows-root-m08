@@ -30,7 +30,7 @@ public class UserService extends IUserService.Stub {
     private static final String[] ASSETS = {"timer", "m08_ko_patch", "syms.txt",
             "kernelsu-ksu-original.ko", "kernelsu-next-original.ko", "ksud-ksu",
             "ksud-next", "susfs-guard-original.ko", "disable_modules.sh",
-            "kernelsu-next7-original.ko", "ksud-next7"};
+            "kernelsu-next7-original.ko", "ksud-next7", "m08_manager_select"};
     private static final String[] HASHES = {
             "bf3972d8ce91386a3026e8ed268844756058c131a3b118bae86a634a12c27e6f",
             "ba1e62c97e5929cd73d84184cec7af88cd45990a28b25cf03ff5774dcc982cdd",
@@ -42,9 +42,11 @@ public class UserService extends IUserService.Stub {
             "60fe42d586268a48b10718e1fa08664889e2ffc4099b37adbd57be3572ac16d3",
             "0a614c26720396b7825e7d1aa3edc3bb7b1c63e2285b236d967cad6c0a1033a2",
             "94b076b23b3412b17d4f87fba9e4ce912cc313033c1c355def505e22cebaac0c",
-            "8b758c62cfb66a6767357b1cca77edd9ec325daa47a824de9b82b231cf7867a7"
+            "8b758c62cfb66a6767357b1cca77edd9ec325daa47a824de9b82b231cf7867a7",
+            "e2eb2524ab6b4b509199a2d5f52969ea3ae7c1e24062ba47da9dc93456a41899"
     };
     private static final Pattern SLIDE = Pattern.compile("full_slide=(0x[0-9a-fA-F]+)");
+    private static final Pattern MANAGER_APPID = Pattern.compile("MANAGER_APPID=([0-9]+)");
     private final StringBuilder log = new StringBuilder();
     private volatile String state = "IDLE";
     private volatile String warningBootId;
@@ -80,8 +82,6 @@ public class UserService extends IUserService.Stub {
         if (packageManager == null) return "manager_check_failed|service context unavailable";
         try {
             ManagerInfo selectedManager = managerForVariant(variant);
-            if (spoofedManager && ManagerDiscovery.findStandard(packageManager,
-                    selectedManager).found) return "manager_conflict";
             ManagerDiscovery.Result installed = spoofedManager
                     ? ManagerDiscovery.findSpoofed(packageManager, selectedManager)
                     : ManagerDiscovery.findStandard(packageManager, selectedManager);
@@ -121,6 +121,7 @@ public class UserService extends IUserService.Stub {
                     "patch=" + run(8, "getprop", "ro.build.version.security_patch").output.trim() + "\n" +
                     "selinux=" + selinux + "\n" +
                     "root=" + (rootActive ? "active" : "absent") + "\n" +
+                    "active_manager=" + (rootActive ? activeManagerChoice() : "none") + "\n" +
                     "ksu_manager=" + managerStatus(ManagerInfo.KSU) + "\n" +
                     "ksun_manager=" + managerStatus(ManagerInfo.NEXT) + "\n" +
                     "ksun7_manager=" + managerStatus(ManagerInfo.NEXT7) + "\n" +
@@ -167,6 +168,37 @@ public class UserService extends IUserService.Stub {
         ManagerDiscovery.Result standard = ManagerDiscovery.findStandard(packageManager,
                 ManagerInfo.NEXT7);
         return standard.found ? Long.toString(standard.versionCode) : "absent";
+    }
+
+    private String activeManagerChoice() {
+        try {
+            if (packageManager == null || !new File(DIR, "m08_manager_select").canExecute())
+                return "unknown";
+            Result state = run(8, "su", "-c", DIR + "/m08_manager_select get");
+            Matcher match = MANAGER_APPID.matcher(state.output);
+            if (state.exit != 0 || !match.find()) return "unknown";
+            int appId = Integer.parseInt(match.group(1));
+            ManagerDiscovery.Result standard = ManagerDiscovery.findStandard(packageManager,
+                    ManagerInfo.NEXT7);
+            if (standard.found && appId == managerAppId(standard.packageName))
+                return standard.versionCode == 33355 ? "next" : "next7";
+            ManagerDiscovery.Result spoofed5 = ManagerDiscovery.findSpoofed(packageManager,
+                    ManagerInfo.NEXT);
+            if (spoofed5.ready && appId == managerAppId(spoofed5.packageName))
+                return "next_spoofed";
+            ManagerDiscovery.Result spoofed7 = ManagerDiscovery.findSpoofed(packageManager,
+                    ManagerInfo.NEXT7);
+            if (spoofed7.ready && appId == managerAppId(spoofed7.packageName))
+                return "next7_spoofed";
+        } catch (Exception ignored) {
+            // Existing root may use another KernelSU build without this helper.
+        }
+        return "unknown";
+    }
+
+    private int managerAppId(String packageName) throws PackageManager.NameNotFoundException {
+        return packageManager.getApplicationInfo(packageName,
+                PackageManager.ApplicationInfoFlags.of(0)).uid % 100_000;
     }
 
     private static ManagerInfo managerForVariant(String variant) {
@@ -217,8 +249,6 @@ public class UserService extends IUserService.Stub {
             }
             ManagerInfo selectedManager = managerForVariant(variant);
             require(packageManager != null, "manager service context unavailable");
-            require(!spoofedManager || !ManagerDiscovery.findStandard(packageManager,
-                    selectedManager).found, "standard Next Manager takes priority over spoofed build");
             ManagerDiscovery.Result installedManager =
                     spoofedManager ? ManagerDiscovery.findSpoofed(packageManager, selectedManager)
                             : ManagerDiscovery.findStandard(packageManager, selectedManager);
@@ -227,6 +257,12 @@ public class UserService extends IUserService.Stub {
                             + (installedManager.found ? installedManager.versionName : "absent"));
             String managerPackage = installedManager.packageName;
             append("Manager: " + managerPackage + " " + installedManager.versionName);
+            int managerAppId = 0;
+            if (!"ksu".equals(variant)) {
+                managerAppId = managerAppId(managerPackage);
+                require(managerAppId >= 10_000 && managerAppId <= 19_999,
+                        "invalid selected Manager app ID: " + managerAppId);
+            }
 
             File dir = new File(DIR);
             require(dir.isDirectory() || dir.mkdirs(), "cannot create staging directory");
@@ -300,6 +336,15 @@ public class UserService extends IUserService.Stub {
             oldPatched.delete();
 
             String ksud = DIR + "/ksud-" + variant;
+            if (!"ksu".equals(variant)) {
+                append("Selecting Manager app ID " + managerAppId + " for " + managerPackage);
+                Result selected = run(15, "su", "-c",
+                        DIR + "/m08_manager_select " + managerAppId);
+                append(selected.output);
+                require(selected.exit == 0 && selected.output.contains(
+                        "MANAGER_APPID=" + managerAppId),
+                        "selected Manager app ID was not verified");
+            }
             if (enableSusfs) {
                 append("Loading SuSFS Guard LKM");
                 Result guardLoad = run(45, "su", "-c", ksud + " insmod " + guardPatched);
@@ -393,7 +438,8 @@ public class UserService extends IUserService.Stub {
         require(expected.equals(sha256(tmp)), asset + " SHA-256 mismatch");
         require(!out.exists() || out.delete(), "cannot replace " + asset);
         require(tmp.renameTo(out), "cannot publish " + asset);
-        if (asset.equals("timer") || asset.equals("m08_ko_patch") || asset.startsWith("ksud-"))
+        if (asset.equals("timer") || asset.equals("m08_ko_patch")
+                || asset.equals("m08_manager_select") || asset.startsWith("ksud-"))
             require(out.setExecutable(true, false), "cannot execute " + asset);
         append("verified " + asset);
     }

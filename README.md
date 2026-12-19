@@ -19,14 +19,14 @@ FCNT arrows Alpha（M08）向けの一時rootアプリです。KernelSU v3.3.2�
 1. [リリース](https://github.com/ryuya0124/arrows-root-m08/releases)からAPKをインストールします。
 2. [KernelSU Manager v3.3.2](https://github.com/tiann/KernelSU/releases/tag/v3.3.2)か[KernelSU Next Manager v3.4.2](https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2)をインストールします。NextのUAPI 5はリリース版`33355`、UAPI 7は[公式CIビルド](https://github.com/KernelSU-Next/KernelSU-Next/actions/runs/49091211103)`33764`に固定しています。どちらも公式の通常版とspoofed版に対応します。
 3. [Shizuku](https://shizuku.rikka.app/guide/setup/)をADB shellモードで起動し、アプリに権限を許可します。
-4. 対応するKernelSU Next Managerがあれば、そのUAPIが初期選択されます。KernelSU Managerだけが見つかった場合はKernelSUを選びます。見つからない場合はKernelSU Next UAPI 5です。SuSFS Guardはオンです。
+4. インストール済みで対応版が一致するManagerだけが一覧に表示されます。KernelSU Next Managerがあれば、そのUAPIを初期選択します。KernelSU Managerだけが見つかった場合はKernelSUを選びます。対応するManagerがなければ起動ボタンは使えません。SuSFS Guardはオンです。
 5. 「選択したrootを起動」を押します。全モジュールを無効にして起動する場合は専用ボタンを押します。
 
 起動ボタンを押すと、Shizuku経由で選択したManagerのインストールと対応バージョンを確認します。KernelSU Nextのspoofed版は、パッケージ名ではなく公式署名証明書と対応するバージョンで判定します。不足や版違いがあれば画面に表示し、root起動は始めません。独自に再署名したAPKは検出対象外です。
 
-選択したUAPIに対応するKernelSUドライバーと`ksud`を使います。標準版KernelSU Next Managerが入っている場合は、別のspoofed版を選ばず、その標準版に合うUAPIだけを使用します。
+選択したUAPIに対応するKernelSUドライバーと`ksud`を使います。
 
-rootマネージャーの選択欄には通常版とspoofed版を別項目で表示します。両方ある場合、Managerがrootを認識できない組み合わせを避けるためspoofed版の項目は選択できません。「端末と環境」には両方のUAPIと版番号を短く表示します。
+rootマネージャーの選択欄にはインストール済みの対応版だけを表示し、通常版とspoofed版は別項目です。両方インストールされていても選んだ方を使用し、NextのLKMロード後にカーネルが認識するManager UIDを選択先へ切り替えて検証します。「端末と環境」には両方のUAPIと版番号を短く表示します。
 
 既にrootが有効な場合、アプリは状態を表示し、現在のrootとモジュールには触れません。SuSFSの状態表示はroot権限でGuardの存在を確認します。SuSFSの設定操作は対応する`ksud`やSuSFS向けツールから行います。公式KernelSU ManagerにはSuSFS専用の設定画面はありません。
 
