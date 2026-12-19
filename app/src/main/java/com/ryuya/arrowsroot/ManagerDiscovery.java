@@ -52,7 +52,10 @@ final class ManagerDiscovery {
         } catch (PackageManager.NameNotFoundException ignored) {
             // A spoofed build may be the only installed Manager.
         }
-        if (manager == ManagerInfo.KSU) return mismatch;
+        // When the standard Next package is installed, the kernel may crown it
+        // instead of a spoofed Manager. Do not select a second Manager that
+        // cannot receive superuser access.
+        if (manager == ManagerInfo.KSU || mismatch.found) return mismatch;
 
         // Shell UID can enumerate installed packages without QUERY_ALL_PACKAGES in our APK.
         // Narrow by the upstream spoof script's version suffix before reading certificates.

@@ -73,6 +73,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean pendingStart;
     private boolean selectedDisableModules;
     private String selectedVariant = "next";
+    private boolean managerChoiceInitialized;
     private boolean selectedSusfs = true;
     private boolean rootActive;
     private boolean pollingActive;
@@ -546,10 +547,20 @@ public class MainActivity extends AppCompatActivity {
         selinuxValue.setText(extractValue(info, "selinux"));
         kernelValue.setText(extractValue(info, "kernel"));
         ksuManagerValue.setText(managerLabel(extractValue(info, "ksu_manager"), ManagerInfo.KSU));
-        nextManagerValue.setText("UAPI 5: " + managerLabel(
-                extractValue(info, "ksun_manager"), ManagerInfo.NEXT)
-                + "\nUAPI 7: " + managerLabel(
-                extractValue(info, "ksun7_manager"), ManagerInfo.NEXT7));
+        String next5 = extractValue(info, "ksun_manager");
+        String next7 = extractValue(info, "ksun7_manager");
+        nextManagerValue.setText("UAPI 5: " + managerLabel(next5, ManagerInfo.NEXT)
+                + "\nUAPI 7: " + managerLabel(next7, ManagerInfo.NEXT7));
+        if (!managerChoiceInitialized) {
+            managerChoiceInitialized = true;
+            boolean ksuReady = managerReady(extractValue(info, "ksu_manager"), ManagerInfo.KSU);
+            boolean next5Ready = managerReady(next5, ManagerInfo.NEXT);
+            boolean next7Ready = managerReady(next7, ManagerInfo.NEXT7);
+            if (next7Ready && !next5Ready) variantGroup.check(R.id.next7Choice);
+            else if (next5Ready && !next7Ready) variantGroup.check(R.id.nextChoice);
+            else if (ksuReady && !next5Ready && !next7Ready)
+                variantGroup.check(R.id.ksuChoice);
+        }
         String susfs = extractValue(info, "susfs");
         susfsValue.setText("active".equals(susfs) ? R.string.module_detected
                 : "absent".equals(susfs) ? R.string.not_detected : R.string.root_unknown);
@@ -584,6 +595,11 @@ public class MainActivity extends AppCompatActivity {
             return getString(R.string.manager_mismatch, manager.displayVersion());
         }
         return getString("absent".equals(status) ? R.string.not_detected : R.string.root_unknown);
+    }
+
+    private static boolean managerReady(String status, ManagerInfo manager) {
+        return manager.displayVersion().equals(status)
+                || ("spoofed:" + manager.displayVersion()).equals(status);
     }
 
     /** KernelSU root 状態バッジの表示文言と配色を更新する。 */

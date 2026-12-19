@@ -6,7 +6,7 @@
 
 対象はFCNT M08の`6.1.157-android14-11-g14047afecd8b-ab16012876`、Android 16、2026-11-01セキュリティパッチ。BLU、bootイメージ、パーティションは変更しない。Shizuku UserServiceまたはADB shellのuid 2000から一時的なroot取得を試行する。既存rootが検出された場合はロードせず状態だけを返す。
 
-起動する実装はKernelSU v3.3.2、KernelSU Next v3.4.2のUAPI 5版とUAPI 7版から選ぶ。前者には`me.weishu.kernelsu` v3.3.2（32767）、Next UAPI 5には標準版`com.rifsxd.ksunext`または公式spoofed版（33355）、Next UAPI 7には公式CI版またはそのspoofed版（33764）を要求する。spoofed版のパッケージ名はビルド時にランダム化されるため、Shizuku shell UIDのPackageManagerからインストール済みパッケージを列挙し、公式署名証明書のSHA-256 `79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7`を照合する。再署名APKは受け付けない。選択はManagerの検出だけでなく、対応するKO、`ksud`、Nextの`late-load --package-name`に反映する。SuSFS Guard LKM v2.3.0-gkiは任意で選択する。公式KernelSU ManagerにはSuSFS専用UIがなく、アプリ内のスイッチはGuardのロードだけを制御する。
+起動する実装はKernelSU v3.3.2、KernelSU Next v3.4.2のUAPI 5版とUAPI 7版から選ぶ。前者には`me.weishu.kernelsu` v3.3.2（32767）、Next UAPI 5には標準版`com.rifsxd.ksunext`または公式spoofed版（33355）、Next UAPI 7には公式CI版またはそのspoofed版（33764）を要求する。spoofed版のパッケージ名はビルド時にランダム化されるため、Shizuku shell UIDのPackageManagerからインストール済みパッケージを列挙し、公式署名証明書のSHA-256 `79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7`を照合する。再署名APKは受け付けない。標準Next Managerが存在する間は、その版と異なるspoofed Managerを候補にしない。選択はManagerの検出だけでなく、対応するKO、`ksud`、Nextの`late-load --package-name`に反映する。SuSFS Guard LKM v2.3.0-gkiは任意で選択する。公式KernelSU ManagerにはSuSFS専用UIがなく、アプリ内のスイッチはGuardのロードだけを制御する。
 
 ## 起動経路
 

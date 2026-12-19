@@ -6,7 +6,7 @@ FCNT arrows Alpha（M08）向けの一時rootアプリです。KernelSU v3.3.2�
 
 ## できること
 
-- ShizukuのADB shellモードを準備した後、アプリでKernelSUまたはKernelSU Nextの一時rootを起動できます。マネージャーは製品名・UAPI・対応版を表示する一覧から選びます。初期選択はKernelSU Next UAPI 5です。
+- ShizukuのADB shellモードを準備した後、アプリでKernelSUまたはKernelSU Nextの一時rootを起動できます。マネージャーは製品名・UAPI・対応版を表示する一覧から選びます。対応するKernelSU Next ManagerのUAPIを初期選択します。
 - root起動時にSuSFS Guard LKMを一緒にロードできます。初期設定はオンで、ロード後はアプリに検出状態を表示します。
 - 「全モジュール無効でroot起動」を選ぶと、KernelSUの全モジュールを無効にして起動できます。
 - 起動前に選択したManagerの有無・バージョンと端末条件を確認し、現在のrootとSuSFS Guardの状態を表示します。
@@ -19,10 +19,12 @@ FCNT arrows Alpha（M08）向けの一時rootアプリです。KernelSU v3.3.2�
 1. [リリース](https://github.com/ryuya0124/arrows-root-m08/releases)からAPKをインストールします。
 2. [KernelSU Manager v3.3.2](https://github.com/tiann/KernelSU/releases/tag/v3.3.2)か[KernelSU Next Manager v3.4.2](https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2)をインストールします。NextのUAPI 5はリリース版`33355`、UAPI 7は[公式CIビルド](https://github.com/KernelSU-Next/KernelSU-Next/actions/runs/49091211103)`33764`に固定しています。どちらも公式の通常版とspoofed版に対応します。
 3. [Shizuku](https://shizuku.rikka.app/guide/setup/)をADB shellモードで起動し、アプリに権限を許可します。
-4. 初期選択はKernelSU Next UAPI 5とSuSFS Guardオンです。ほかのマネージャーを使う場合やGuardを外す場合は変更します。
+4. 対応するKernelSU Next Managerがあれば、そのUAPIが初期選択されます。KernelSU Managerだけが見つかった場合はKernelSUを選びます。見つからない場合はKernelSU Next UAPI 5です。SuSFS Guardはオンです。
 5. 「選択したrootを起動」を押します。全モジュールを無効にして起動する場合は専用ボタンを押します。
 
 起動ボタンを押すと、Shizuku経由で選択したManagerのインストールと対応バージョンを確認します。KernelSU Nextのspoofed版は、パッケージ名ではなく公式署名証明書と対応するバージョンで判定します。不足や版違いがあれば画面に表示し、root起動は始めません。独自に再署名したAPKは検出対象外です。
+
+選択したUAPIに対応するKernelSUドライバーと`ksud`を使います。標準版KernelSU Next Managerが入っている場合は、別のspoofed版を選ばず、その標準版に合うUAPIだけを使用します。
 
 既にrootが有効な場合、アプリは状態を表示し、現在のrootとモジュールには触れません。SuSFSの状態表示はroot権限でGuardの存在を確認します。SuSFSの設定操作は対応する`ksud`やSuSFS向けツールから行います。公式KernelSU ManagerにはSuSFS専用の設定画面はありません。
 

@@ -58,10 +58,13 @@ detect_manager() {
         manager_version=v3.3.2
         patched_count=244
     fi
-    if package_version "$manager_package" &&
-        [ "$installed_code" = "$manager_code" ] &&
-        [ "$installed_name" = "$manager_version" ]; then
-        return 0
+    if package_version "$manager_package"; then
+        if [ "$installed_code" = "$manager_code" ] &&
+            [ "$installed_name" = "$manager_version" ]; then
+            return 0
+        fi
+        [ "$variant" != ksu ] || fail "$manager_package $manager_version ($manager_code) is required"
+        fail "standard KernelSU Next Manager is installed at $installed_name ($installed_code); use its matching UAPI or update it before selecting this driver"
     fi
     [ "$variant" != ksu ] || fail "$manager_package $manager_version ($manager_code) is required"
 
