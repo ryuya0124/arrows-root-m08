@@ -17,8 +17,13 @@
     <string name="manager_wrong_version">%1$s Manager %2$s is required. Installed: %3$s (%4$d)</string>
     <string name="manager_check_failed">Could not check %1$s Manager: %2$s</string>
     <string name="manager_spoofed">%1$s · spoofed build</string>
-    <string name="manager_spoofed_also_installed">spoofed build %1$s (standard build takes priority)</string>
     <string name="spoofed_choice_suffix"> (spoofed build)</string>
+    <string name="manager_conflict">The standard KernelSU Next Manager is installed. Remove it before selecting the spoofed build.</string>
+    <string name="manager_summary">Standard: %1$s\nSpoofed: %2$s</string>
+    <string name="manager_summary_uapi">UAPI %1$d (%2$d)</string>
+    <string name="manager_summary_other">Unsupported version (%1$s)</string>
+    <string name="manager_summary_both">UAPI 5 and 7</string>
+    <string name="spoofed_choice_blocked">Unavailable while standard build is installed</string>
     <string name="not_detected">Not detected</string>
     <string name="module_detected">Detected</string>
     <string name="execution_log">Execution log</string>
@@ -39,8 +44,10 @@
     <string name="choice_next7">KernelSU Next · UAPI 7</string>
     <string name="manager_choice_title">Root manager</string>
     <string name="choice_ksu_detail">KernelSU\nv3.3.2 (32767)</string>
-    <string name="choice_next5_detail">KernelSU Next · UAPI 5\nv3.4.2 (33355)</string>
-    <string name="choice_next7_detail">KernelSU Next · UAPI 7\nv3.4.2-409-g8d5f83e6 (33764)</string>
+    <string name="choice_next5_detail">KernelSU Next · UAPI 5\nStandard · v3.4.2 (33355)</string>
+    <string name="choice_next5_spoofed_detail">KernelSU Next · UAPI 5\nSpoofed · v3.4.2 (33355)</string>
+    <string name="choice_next7_detail">KernelSU Next · UAPI 7\nStandard · v3.4.2-409-g8d5f83e6 (33764)</string>
+    <string name="choice_next7_spoofed_detail">KernelSU Next · UAPI 7\nSpoofed · v3.4.2-409-g8d5f83e6 (33764)</string>
     <string name="load_susfs">Load SuSFS Guard</string>
     <string name="start_without_modules">Start root with all modules disabled</string>
     <string name="ignore_warning">Ignore warning and continue</string>

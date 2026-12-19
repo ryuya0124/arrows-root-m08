@@ -51,6 +51,7 @@ public class UserService extends IUserService.Stub {
     private volatile boolean warningDisableModules;
     private volatile String warningVariant;
     private volatile boolean warningSusfs;
+    private volatile boolean warningSpoofedManager;
     private final PackageManager packageManager;
 
     public UserService() { packageManager = null; }
@@ -61,7 +62,7 @@ public class UserService extends IUserService.Stub {
 
     @Override public synchronized String start(String apkPath, boolean disableModules,
                                                boolean ignoreDeviceWarning, String variant,
-                                               boolean enableSusfs) {
+                                               boolean enableSusfs, boolean spoofedManager) {
         if (!"ksu".equals(variant) && !"next".equals(variant)
                 && !"next7".equals(variant)) return "invalid root variant";
         if (state.equals("RUNNING")) return "already running";
@@ -70,6 +71,7 @@ public class UserService extends IUserService.Stub {
         if (state.equals("WARNING")) {
             if (!ignoreDeviceWarning) return "device warning awaits confirmation";
             if (disableModules != warningDisableModules || enableSusfs != warningSusfs
+                    || spoofedManager != warningSpoofedManager
                     || !variant.equals(warningVariant))
                 return "root mode changed; cancel warning first";
         } else if (ignoreDeviceWarning) {
@@ -77,8 +79,12 @@ public class UserService extends IUserService.Stub {
         }
         if (packageManager == null) return "manager_check_failed|service context unavailable";
         try {
-            ManagerDiscovery.Result installed = ManagerDiscovery.find(packageManager,
-                    managerForVariant(variant));
+            ManagerInfo selectedManager = managerForVariant(variant);
+            if (spoofedManager && ManagerDiscovery.findStandard(packageManager,
+                    selectedManager).found) return "manager_conflict";
+            ManagerDiscovery.Result installed = spoofedManager
+                    ? ManagerDiscovery.findSpoofed(packageManager, selectedManager)
+                    : ManagerDiscovery.findStandard(packageManager, selectedManager);
             if (!installed.found) return "manager_absent";
             if (!installed.ready) return "manager_wrong_version|" + installed.versionName
                     + "|" + installed.versionCode;
@@ -88,7 +94,7 @@ public class UserService extends IUserService.Stub {
         state = "RUNNING";
         log.setLength(0);
         new Thread(() -> pipeline(apkPath, disableModules, ignoreDeviceWarning,
-                variant, enableSusfs),
+                variant, enableSusfs, spoofedManager),
                 "m08-root-pipeline").start();
         return "started";
     }
@@ -120,6 +126,7 @@ public class UserService extends IUserService.Stub {
                     "ksun7_manager=" + managerStatus(ManagerInfo.NEXT7) + "\n" +
                     "ksun_spoofed_manager=" + spoofedManagerStatus(ManagerInfo.NEXT) + "\n" +
                     "ksun7_spoofed_manager=" + spoofedManagerStatus(ManagerInfo.NEXT7) + "\n" +
+                    "ksun_standard_code=" + standardNextCode() + "\n" +
                     "susfs=" + (hasSusfsGuard() ? "active" : "absent");
         } catch (Exception e) { return "info error: " + e; }
     }
@@ -155,13 +162,20 @@ public class UserService extends IUserService.Stub {
         return "absent";
     }
 
+    private String standardNextCode() {
+        if (packageManager == null) return "absent";
+        ManagerDiscovery.Result standard = ManagerDiscovery.findStandard(packageManager,
+                ManagerInfo.NEXT7);
+        return standard.found ? Long.toString(standard.versionCode) : "absent";
+    }
+
     private static ManagerInfo managerForVariant(String variant) {
         if ("next7".equals(variant)) return ManagerInfo.NEXT7;
         return "next".equals(variant) ? ManagerInfo.NEXT : ManagerInfo.KSU;
     }
 
     private void pipeline(String apkPath, boolean disableModules, boolean ignoreDeviceWarning,
-                          String variant, boolean enableSusfs) {
+                          String variant, boolean enableSusfs, boolean spoofedManager) {
         try {
             append("M08 preflight");
             require(Os.getuid() == 2000, "Shizuku must run as ADB shell (uid 2000)");
@@ -188,6 +202,7 @@ public class UserService extends IUserService.Stub {
                     warningDisableModules = disableModules;
                     warningVariant = variant;
                     warningSusfs = enableSusfs;
+                    warningSpoofedManager = spoofedManager;
                     append("WARNING: device identity differs from tested M08");
                     append("fingerprint=" + actualFingerprint);
                     append("security patch=" + actualPatch);
@@ -202,8 +217,11 @@ public class UserService extends IUserService.Stub {
             }
             ManagerInfo selectedManager = managerForVariant(variant);
             require(packageManager != null, "manager service context unavailable");
+            require(!spoofedManager || !ManagerDiscovery.findStandard(packageManager,
+                    selectedManager).found, "standard Next Manager takes priority over spoofed build");
             ManagerDiscovery.Result installedManager =
-                    ManagerDiscovery.find(packageManager, selectedManager);
+                    spoofedManager ? ManagerDiscovery.findSpoofed(packageManager, selectedManager)
+                            : ManagerDiscovery.findStandard(packageManager, selectedManager);
             require(installedManager.ready,
                     selectedManager.displayVersion() + " required; found "
                             + (installedManager.found ? installedManager.versionName : "absent"));

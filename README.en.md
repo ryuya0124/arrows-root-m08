@@ -26,7 +26,7 @@ When you tap a root button, the app checks the selected Manager through Shizuku.
 
 The selected UAPI determines both the KernelSU driver and `ksud`. When the standard KernelSU Next Manager is installed, the app uses only the UAPI matching that standard build rather than selecting a separate spoofed build.
 
-Device details show standard and spoofed builds separately. If only the spoofed build is used, the choice is marked “spoofed build.” The standard build takes priority when both are installed.
+The root manager list has separate choices for standard and spoofed builds. If both are installed, the spoofed choice is unavailable because the Manager may not receive root access. Device details show each build's UAPI and version code concisely.
 
 When root is already active, the app shows its status and leaves root and modules untouched. The SuSFS status checks for Guard as root. Configure SuSFS with `ksud` or a SuSFS tool; the official KernelSU Manager has no dedicated SuSFS settings screen.
 

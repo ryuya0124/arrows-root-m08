@@ -26,7 +26,7 @@ FCNT arrows Alpha（M08）向けの一時rootアプリです。KernelSU v3.3.2�
 
 選択したUAPIに対応するKernelSUドライバーと`ksud`を使います。標準版KernelSU Next Managerが入っている場合は、別のspoofed版を選ばず、その標準版に合うUAPIだけを使用します。
 
-端末情報には通常版とspoofed版のインストール状況を分けて表示します。spoofed版だけを使う場合は選択欄にも「spoofed版」と表示します。両方ある場合は通常版が優先されます。
+rootマネージャーの選択欄には通常版とspoofed版を別項目で表示します。両方ある場合、Managerがrootを認識できない組み合わせを避けるためspoofed版の項目は選択できません。「端末と環境」には両方のUAPIと版番号を短く表示します。
 
 既にrootが有効な場合、アプリは状態を表示し、現在のrootとモジュールには触れません。SuSFSの状態表示はroot権限でGuardの存在を確認します。SuSFSの設定操作は対応する`ksud`やSuSFS向けツールから行います。公式KernelSU ManagerにはSuSFS専用の設定画面はありません。
 

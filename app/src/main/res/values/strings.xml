@@ -17,8 +17,13 @@
     <string name="manager_wrong_version">%1$s Manager %2$s が必要です。現在: %3$s (%4$d)</string>
     <string name="manager_check_failed">%1$s Managerを確認できません: %2$s</string>
     <string name="manager_spoofed">%1$s・spoofed版</string>
-    <string name="manager_spoofed_also_installed">spoofed版 %1$s（通常版が優先）</string>
     <string name="spoofed_choice_suffix">（spoofed版）</string>
+    <string name="manager_conflict">通常版KernelSU Next Managerが入っています。spoofed版を使う場合は通常版を削除してから選んでください。</string>
+    <string name="manager_summary">通常版：%1$s\nspoofed版：%2$s</string>
+    <string name="manager_summary_uapi">UAPI %1$d（%2$d）</string>
+    <string name="manager_summary_other">対応外の版（%1$s）</string>
+    <string name="manager_summary_both">UAPI 5・7</string>
+    <string name="spoofed_choice_blocked">通常版が優先されるため選択不可</string>
     <string name="not_detected">未検出</string>
     <string name="module_detected">検出済み</string>
     <string name="execution_log">実行ログ</string>
@@ -39,8 +44,10 @@
     <string name="choice_next7">KernelSU Next · UAPI 7</string>
     <string name="manager_choice_title">root マネージャー</string>
     <string name="choice_ksu_detail">KernelSU\nv3.3.2 (32767)</string>
-    <string name="choice_next5_detail">KernelSU Next · UAPI 5\nv3.4.2 (33355)</string>
-    <string name="choice_next7_detail">KernelSU Next · UAPI 7\nv3.4.2-409-g8d5f83e6 (33764)</string>
+    <string name="choice_next5_detail">KernelSU Next · UAPI 5\n通常版 · v3.4.2 (33355)</string>
+    <string name="choice_next5_spoofed_detail">KernelSU Next · UAPI 5\nspoofed版 · v3.4.2 (33355)</string>
+    <string name="choice_next7_detail">KernelSU Next · UAPI 7\n通常版 · v3.4.2-409-g8d5f83e6 (33764)</string>
+    <string name="choice_next7_spoofed_detail">KernelSU Next · UAPI 7\nspoofed版 · v3.4.2-409-g8d5f83e6 (33764)</string>
     <string name="load_susfs">SuSFS Guardをロード</string>
     <string name="start_without_modules">全モジュール無効でroot起動</string>
     <string name="ignore_warning">警告を無視して続行</string>

@@ -40,18 +40,20 @@ final class ManagerDiscovery {
 
     private ManagerDiscovery() { }
 
-    static Result find(PackageManager pm, ManagerInfo manager) {
-        Result mismatch = new Result();
+    static Result findStandard(PackageManager pm, ManagerInfo manager) {
         try {
             PackageInfo standard = pm.getPackageInfo(manager.packageName,
                     PackageManager.PackageInfoFlags.of(0));
-            Result candidate = new Result(standard,
+            return new Result(standard,
                     manager.matches(standard.versionName, standard.getLongVersionCode()));
-            if (candidate.ready) return candidate;
-            mismatch = candidate;
         } catch (PackageManager.NameNotFoundException ignored) {
-            // A spoofed build may be the only installed Manager.
+            return new Result();
         }
+    }
+
+    static Result find(PackageManager pm, ManagerInfo manager) {
+        Result mismatch = findStandard(pm, manager);
+        if (mismatch.ready) return mismatch;
         // When the standard Next package is installed, the kernel may crown it
         // instead of a spoofed Manager. Do not select a second Manager that
         // cannot receive superuser access.
