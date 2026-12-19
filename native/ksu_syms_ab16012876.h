@@ -1,7 +1,7 @@
 /* Pre-resolved kernel symbols for GKI build ab16012876
  * Kernel: 6.1.157-android14-11-g14047afecd8b-ab16012876
  * Verified against stock M08 Image-6.1.157-ab16012876 kallsyms (102631 symbols)
- * Covers union of KernelSU v3.3.2 (243), KernelSU Next v3.4.2 (228), and SuSFS Guard LKM v2.3.0 (97)
+ * Covers union of KernelSU v3.3.2 (243), KernelSU Next UAPI 5 and 7, and SuSFS Guard LKM v2.3.0 (97)
  * KASLR slide must be added at runtime: real_addr = static_addr + g_slide
  */
 
@@ -128,6 +128,7 @@ static const struct preresolved_sym ksu_preresolved[] = {
     { "fsnotify_init_mark", 0xffffffc008401210UL },
     { "fsnotify_put_group", 0xffffffc0083ff56cUL },
     { "fsnotify_put_mark", 0xffffffc0083ffb50UL },
+    { "fsnotify_wait_marks_destroyed", 0xffffffc008401268UL },
     { "generic_file_llseek", 0xffffffc00839a78cUL },
     { "get_pid_task", 0xffffffc0080dc830UL },
     { "get_task_cred", 0xffffffc0080e4694UL },

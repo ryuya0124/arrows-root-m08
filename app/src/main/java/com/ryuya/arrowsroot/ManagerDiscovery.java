@@ -52,7 +52,7 @@ final class ManagerDiscovery {
         } catch (PackageManager.NameNotFoundException ignored) {
             // A spoofed build may be the only installed Manager.
         }
-        if (manager != ManagerInfo.NEXT) return mismatch;
+        if (manager == ManagerInfo.KSU) return mismatch;
 
         // Shell UID can enumerate installed packages without QUERY_ALL_PACKAGES in our APK.
         // Narrow by the upstream spoof script's version suffix before reading certificates.

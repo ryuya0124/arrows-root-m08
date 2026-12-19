@@ -2101,7 +2101,7 @@ static int validate_m08_prepatched_ko(const void *ko, size_t ko_len,
         }
     }
     if (init_cred_matched == 1 &&
-        (matched == 243 || matched == 228))
+        (matched == 243 || matched == 228 || matched == 246))
         return 0;
     return allow_guard && init_cred_matched == 0 && matched == 97 ? 0 : -1;
 }

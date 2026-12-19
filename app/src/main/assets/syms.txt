@@ -1,6 +1,6 @@
 # format: 1
 # kernel_release: 6.1.157-android14-11-g14047afecd8b-ab16012876
-# symbol_count: 277
+# symbol_count: 278
 ___ratelimit 0xffffffc008ff0d68
 __alloc_pages 0xffffffc008335e3c
 __arch_clear_user 0xffffffc008fd1f60
@@ -115,6 +115,7 @@ fsnotify_destroy_mark 0xffffffc008400468
 fsnotify_init_mark 0xffffffc008401210
 fsnotify_put_group 0xffffffc0083ff56c
 fsnotify_put_mark 0xffffffc0083ffb50
+fsnotify_wait_marks_destroyed 0xffffffc008401268
 generic_file_llseek 0xffffffc00839a78c
 get_pid_task 0xffffffc0080dc830
 get_task_cred 0xffffffc0080e4694

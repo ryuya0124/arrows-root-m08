@@ -29,17 +29,20 @@ public class UserService extends IUserService.Stub {
     private static final String KO_PATH = "/data/local/tmp/kernelsu.ko";
     private static final String[] ASSETS = {"timer", "m08_ko_patch", "syms.txt",
             "kernelsu-ksu-original.ko", "kernelsu-next-original.ko", "ksud-ksu",
-            "ksud-next", "susfs-guard-original.ko", "disable_modules.sh"};
+            "ksud-next", "susfs-guard-original.ko", "disable_modules.sh",
+            "kernelsu-next7-original.ko", "ksud-next7"};
     private static final String[] HASHES = {
-            "8cbdda90e3ca5ca9f72be23af21ca0becd442f8950b7f5032e1fdeced862beb5",
+            "bf3972d8ce91386a3026e8ed268844756058c131a3b118bae86a634a12c27e6f",
             "ba1e62c97e5929cd73d84184cec7af88cd45990a28b25cf03ff5774dcc982cdd",
-            "531b9b2c6a36de1e106cbb361d5e42354b44026e66bff64f4c1122664373610b",
+            "2bc5e2b557cbcaf54abfa23fe715a46f0ac80425e2766841b7865fe9636053f7",
             "47bca54a1312e160545e526aad6a76fe0f8e6748cc155cbdcae0344a22d4c10d",
             "961d2ef0e135a71d2620f10ebdc6932ff5b43069c5cf7da595fba5ab666c4b72",
             "6f8bea8ebd31517fa78b0f49855d2eec1505d4bc9891fc1e565d760a3d12833c",
             "2771a2ae989b522b5d70f3288ad5a2f379488962d09c1fe11e13a745eba89362",
             "60fe42d586268a48b10718e1fa08664889e2ffc4099b37adbd57be3572ac16d3",
-            "0a614c26720396b7825e7d1aa3edc3bb7b1c63e2285b236d967cad6c0a1033a2"
+            "0a614c26720396b7825e7d1aa3edc3bb7b1c63e2285b236d967cad6c0a1033a2",
+            "94b076b23b3412b17d4f87fba9e4ce912cc313033c1c355def505e22cebaac0c",
+            "8b758c62cfb66a6767357b1cca77edd9ec325daa47a824de9b82b231cf7867a7"
     };
     private static final Pattern SLIDE = Pattern.compile("full_slide=(0x[0-9a-fA-F]+)");
     private final StringBuilder log = new StringBuilder();
@@ -59,7 +62,8 @@ public class UserService extends IUserService.Stub {
     @Override public synchronized String start(String apkPath, boolean disableModules,
                                                boolean ignoreDeviceWarning, String variant,
                                                boolean enableSusfs) {
-        if (!"ksu".equals(variant) && !"next".equals(variant)) return "invalid root variant";
+        if (!"ksu".equals(variant) && !"next".equals(variant)
+                && !"next7".equals(variant)) return "invalid root variant";
         if (state.equals("RUNNING")) return "already running";
         if (state.equals("SUCCESS")) return "already succeeded";
         if (state.equals("FAILED")) return "one attempt already made in this service";
@@ -74,7 +78,7 @@ public class UserService extends IUserService.Stub {
         if (packageManager == null) return "manager_check_failed|service context unavailable";
         try {
             ManagerDiscovery.Result installed = ManagerDiscovery.find(packageManager,
-                    "next".equals(variant) ? ManagerInfo.NEXT : ManagerInfo.KSU);
+                    managerForVariant(variant));
             if (!installed.found) return "manager_absent";
             if (!installed.ready) return "manager_wrong_version|" + installed.versionName
                     + "|" + installed.versionCode;
@@ -113,6 +117,7 @@ public class UserService extends IUserService.Stub {
                     "root=" + (rootActive ? "active" : "absent") + "\n" +
                     "ksu_manager=" + managerStatus(ManagerInfo.KSU) + "\n" +
                     "ksun_manager=" + managerStatus(ManagerInfo.NEXT) + "\n" +
+                    "ksun7_manager=" + managerStatus(ManagerInfo.NEXT7) + "\n" +
                     "susfs=" + (hasSusfsGuard() ? "active" : "absent");
         } catch (Exception e) { return "info error: " + e; }
     }
@@ -127,7 +132,7 @@ public class UserService extends IUserService.Stub {
         try {
             if (packageManager == null) return "absent";
             ManagerDiscovery.Result installed = ManagerDiscovery.find(packageManager, manager);
-            if (installed.ready) return manager == ManagerInfo.NEXT
+            if (installed.ready) return manager != ManagerInfo.KSU
                     && !manager.packageName.equals(installed.packageName)
                     ? "spoofed:" + manager.displayVersion() : manager.displayVersion();
             return installed.found ? ManagerInfo.MISMATCH : "absent";
@@ -135,6 +140,11 @@ public class UserService extends IUserService.Stub {
             // 一方の照会に失敗しても他の端末情報は表示する。
         }
         return "absent";
+    }
+
+    private static ManagerInfo managerForVariant(String variant) {
+        if ("next7".equals(variant)) return ManagerInfo.NEXT7;
+        return "next".equals(variant) ? ManagerInfo.NEXT : ManagerInfo.KSU;
     }
 
     private void pipeline(String apkPath, boolean disableModules, boolean ignoreDeviceWarning,
@@ -177,8 +187,7 @@ public class UserService extends IUserService.Stub {
                 }
                 append("Device identity warning explicitly overridden for this boot");
             }
-            ManagerInfo selectedManager = "next".equals(variant)
-                    ? ManagerInfo.NEXT : ManagerInfo.KSU;
+            ManagerInfo selectedManager = managerForVariant(variant);
             require(packageManager != null, "manager service context unavailable");
             ManagerDiscovery.Result installedManager =
                     ManagerDiscovery.find(packageManager, selectedManager);
@@ -224,7 +233,8 @@ public class UserService extends IUserService.Stub {
             append(patch.output);
             require(patch.exit == 0 && patch.output.contains("TRACK_THRONE=patched")
                     && patch.output.contains("NOENFORCE=patched")
-                    && patch.output.contains("PATCHED=" + ("next".equals(variant) ? 229 : 244)
+                    && patch.output.contains("PATCHED=" + ("next".equals(variant) ? 229
+                    : "next7".equals(variant) ? 247 : 244)
                     + " MISSING=0"), "KernelSU patch incomplete");
             Result check = run(15, DIR + "/timer", "checkko", patched, match.group(1));
             require(check.exit == 0 && check.output.contains("[checkko] match"),
@@ -278,10 +288,11 @@ public class UserService extends IUserService.Stub {
 
             append("Starting KernelSU userspace");
             Result late = run(90, "su", "-c", ksud + " late-load --allow-shell"
-                    + ("next".equals(variant) ? " --package-name " + managerPackage : ""));
+                    + (!"ksu".equals(variant) ? " --package-name " + managerPackage : ""));
             append(late.output);
             require(late.exit == 0, "ksud late-load failed");
-            if ("next".equals(variant) && !ManagerInfo.NEXT.packageName.equals(managerPackage)) {
+            if (!"ksu".equals(variant)
+                    && !ManagerInfo.NEXT.packageName.equals(managerPackage)) {
                 // v3.4.2 ksud restarts the requested package, but its Activity class is
                 // hard-coded to the standard build. Resolve the spoofed build's launcher.
                 Intent launcher = packageManager.getLaunchIntentForPackage(managerPackage);

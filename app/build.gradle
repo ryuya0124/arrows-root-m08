@@ -16,8 +16,8 @@ android {
         minSdk 35
         targetSdk 36
         testInstrumentationRunner 'com.ryuya.arrowsroot.ManagerDiscoveryInstrumentation'
-        versionCode 13
-        versionName '0.5.3'
+        versionCode 14
+        versionName '0.5.4'
     }
     androidResources {
         localeFilters += ['ja', 'en']

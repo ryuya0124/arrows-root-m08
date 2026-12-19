@@ -33,6 +33,12 @@
     <string name="start_root">選択したrootを起動</string>
     <string name="choice_ksu">KernelSU</string>
     <string name="choice_next">KernelSU Next</string>
+    <string name="choice_next5">KernelSU Next · UAPI 5</string>
+    <string name="choice_next7">KernelSU Next · UAPI 7</string>
+    <string name="manager_choice_title">root マネージャー</string>
+    <string name="choice_ksu_detail">KernelSU\nv3.3.2 (32767)</string>
+    <string name="choice_next5_detail">KernelSU Next · UAPI 5\nv3.4.2 (33355)</string>
+    <string name="choice_next7_detail">KernelSU Next · UAPI 7\nv3.4.2-409-g8d5f83e6 (33764)</string>
     <string name="load_susfs">SuSFS Guardをロード</string>
     <string name="start_without_modules">全モジュール無効でroot起動</string>
     <string name="ignore_warning">警告を無視して続行</string>

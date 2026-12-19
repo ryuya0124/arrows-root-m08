@@ -9,6 +9,7 @@ FINGERPRINT=FCNT/M08/fuji:16/W1VH36H.80-34-2-2-1-12-4/561d40-7d46d8:user/release
 PATCH=2026-11-01
 NEXT_CERT_SHA256=79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7
 NEXT_KSUD_SHA256=2771a2ae989b522b5d70f3288ad5a2f379488962d09c1fe11e13a745eba89362
+NEXT7_KSUD_SHA256=8b758c62cfb66a6767357b1cca77edd9ec325daa47a824de9b82b231cf7867a7
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 need() { [ "$1" = "$2" ] || fail "$3: expected '$2', got '$1'"; }
@@ -38,11 +39,19 @@ package_version() {
     [ -n "$installed_code" ] && [ -n "$installed_name" ]
 }
 detect_manager() {
-    if [ "$variant" = next ]; then
+    if [ "$variant" = next ] || [ "$variant" = next7 ]; then
         manager_package=com.rifsxd.ksunext
-        manager_code=33355
-        manager_version=v3.4.2
-        patched_count=229
+        if [ "$variant" = next7 ]; then
+            manager_code=33764
+            manager_version=v3.4.2-409-g8d5f83e6
+            patched_count=247
+            expected_ksud_hash=$NEXT7_KSUD_SHA256
+        else
+            manager_code=33355
+            manager_version=v3.4.2
+            patched_count=229
+            expected_ksud_hash=$NEXT_KSUD_SHA256
+        fi
     else
         manager_package=me.weishu.kernelsu
         manager_code=32767
@@ -54,37 +63,37 @@ detect_manager() {
         [ "$installed_name" = "$manager_version" ]; then
         return 0
     fi
-    [ "$variant" = next ] || fail "$manager_package $manager_version ($manager_code) is required"
+    [ "$variant" != ksu ] || fail "$manager_package $manager_version ($manager_code) is required"
 
     # The bundled ksud can extract the v2 signing certificate hash before root.
-    [ -x "$DIR/ksud-next" ] || fail 'ksud-next is required to inspect spoofed Managers'
-    actual_ksud_hash=$(sha256sum "$DIR/ksud-next" | cut -d ' ' -f 1)
-    need "$actual_ksud_hash" "$NEXT_KSUD_SHA256" 'ksud-next SHA-256'
+    [ -x "$DIR/ksud-$variant" ] || fail 'matching ksud is required to inspect spoofed Managers'
+    actual_ksud_hash=$(sha256sum "$DIR/ksud-$variant" | cut -d ' ' -f 1)
+    need "$actual_ksud_hash" "$expected_ksud_hash" 'KernelSU Next ksud SHA-256'
     packages=$(pm list packages --show-versioncode --user 0 2>/dev/null) ||
         fail 'cannot list installed Manager candidates'
     for candidate in $(printf '%s\n' "$packages" |
-        sed -n 's/^package:\([^ ]*\) versionCode:33355$/\1/p'); do
+        sed -n "s/^package:\([^ ]*\) versionCode:$manager_code$/\1/p"); do
         [ "$candidate" != com.rifsxd.ksunext ] || continue
         printf '%s\n' "$candidate" | grep -Eq '^[A-Za-z_][A-Za-z0-9_.]*$' || continue
         package_version "$candidate" || continue
-        [ "$installed_code" = 33355 ] &&
-            [ "$installed_name" = v3.4.2-spoofed ] || continue
+        [ "$installed_code" = "$manager_code" ] &&
+            [ "$installed_name" = "$manager_version-spoofed" ] || continue
         apk_path=$(pm path --user 0 "$candidate" 2>/dev/null |
             sed -n '1s/^package://p')
         [ -n "$apk_path" ] && [ -r "$apk_path" ] || continue
-        sign=$($DIR/ksud-next debug get-sign "$apk_path" 2>/dev/null) || continue
+        sign=$($DIR/ksud-$variant debug get-sign "$apk_path" 2>/dev/null) || continue
         cert_hash=$(printf '%s\n' "$sign" |
             sed -n 's/^size: 0x[0-9a-fA-F]*, hash: \([0-9a-f]*\)$/\1/p')
         [ "$cert_hash" = "$NEXT_CERT_SHA256" ] || continue
         manager_package=$candidate
-        manager_version=v3.4.2-spoofed
+        manager_version=$manager_version-spoofed
         return 0
     done
-    fail 'KernelSU Next Manager v3.4.2 (33355) or official spoofed build is required'
+    fail "KernelSU Next Manager $manager_version ($manager_code) or matching official spoofed build is required"
 }
 
 mode=${1-}
-case "$mode" in check|run|manager) shift ;; *) fail 'usage: adb-root-device.sh check|run|manager [--next] [--susfs] [--disable-modules] [--ignore-device-warning]' ;; esac
+case "$mode" in check|run|manager) shift ;; *) fail 'usage: adb-root-device.sh check|run|manager [--next|--next7] [--susfs] [--disable-modules] [--ignore-device-warning]' ;; esac
 disable_modules=0
 ignore_warning=0
 variant=ksu
@@ -92,6 +101,7 @@ enable_susfs=0
 for option do
     case "$option" in
         --next) variant=next ;;
+        --next7) variant=next7 ;;
         --susfs) enable_susfs=1 ;;
         --disable-modules) disable_modules=1 ;;
         --ignore-device-warning) ignore_warning=1 ;;
@@ -184,7 +194,12 @@ if [ "$enable_susfs" -eq 1 ]; then
 fi
 
 echo 'Loading KernelSU LKM...'
-load=$($DIR/timer capload 2>&1) || fail 'capload failed; do not retry in this boot'
+if load=$($DIR/timer capload 2>&1); then
+    :
+else
+    printf '%s\n' "$load" >&2
+    fail 'capload failed; do not retry in this boot'
+fi
 printf '%s\n' "$load"
 printf '%s\n' "$load" | grep -Fq 'report=1 load_ret=0' || fail 'LKM load result mismatch'
 printf '%s\n' "$load" | grep -Fq 'enforce=1' || fail 'SELinux state mismatch after load'
@@ -199,8 +214,8 @@ fi
 if [ "$disable_modules" -eq 1 ]; then
     su -c "sh $DIR/disable_modules.sh mark" || fail 'module disable failed; late-load not started'
 fi
-if [ "$variant" = next ]; then
-    su -c "$DIR/ksud-next late-load --allow-shell --package-name $manager_package" || fail 'ksud late-load failed'
+if [ "$variant" != ksu ]; then
+    su -c "$DIR/ksud-$variant late-load --allow-shell --package-name $manager_package" || fail 'ksud late-load failed'
     if [ "$manager_package" != com.rifsxd.ksunext ]; then
         launcher=$(cmd package resolve-activity --brief -a android.intent.action.MAIN \
             -c android.intent.category.LAUNCHER -p "$manager_package" 2>/dev/null |

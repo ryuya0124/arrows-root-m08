@@ -3,7 +3,8 @@ package com.ryuya.arrowsroot;
 /** 「端末と環境」に表示する Manager のパッケージ情報。 */
 enum ManagerInfo {
     KSU("me.weishu.kernelsu", "v3.3.2", "32767"),
-    NEXT("com.rifsxd.ksunext", "v3.4.2", "33355");
+    NEXT("com.rifsxd.ksunext", "v3.4.2", "33355"),
+    NEXT7("com.rifsxd.ksunext", "v3.4.2-409-g8d5f83e6", "33764");
 
     static final String MISMATCH = "installed (version mismatch)";
     final String packageName;
@@ -26,7 +27,7 @@ enum ManagerInfo {
     }
 
     boolean matchesSpoofed(String installedName, long installedCode) {
-        return this == NEXT && (versionName + "-spoofed").equals(installedName)
+        return this != KSU && (versionName + "-spoofed").equals(installedName)
                 && versionCode.equals(Long.toString(installedCode));
     }
 

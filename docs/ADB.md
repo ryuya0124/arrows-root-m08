@@ -15,13 +15,14 @@ adb -s "$SERIAL" shell id
 adb -s "$SERIAL" shell 'mkdir -p /data/local/tmp/arrowsroot-m08'
 adb -s "$SERIAL" push app/src/main/assets/. /data/local/tmp/arrowsroot-m08/
 adb -s "$SERIAL" push scripts/adb-assets.sha256 scripts/adb-root-device.sh /data/local/tmp/arrowsroot-m08/
-adb -s "$SERIAL" shell 'chmod 700 /data/local/tmp/arrowsroot-m08 && chmod 700 /data/local/tmp/arrowsroot-m08/timer /data/local/tmp/arrowsroot-m08/m08_ko_patch /data/local/tmp/arrowsroot-m08/ksud-ksu /data/local/tmp/arrowsroot-m08/ksud-next'
+adb -s "$SERIAL" shell 'chmod 700 /data/local/tmp/arrowsroot-m08 && chmod 700 /data/local/tmp/arrowsroot-m08/timer /data/local/tmp/arrowsroot-m08/m08_ko_patch /data/local/tmp/arrowsroot-m08/ksud-ksu /data/local/tmp/arrowsroot-m08/ksud-next /data/local/tmp/arrowsroot-m08/ksud-next7'
 ```
 
 `id`が`uid=2000(shell)`であることを確認します。まずManagerの検出だけを確認できます。KernelSU Nextは標準版と公式spoofed版の両方に対応し、spoofed版は版コード・版名と同梱`ksud-next`による署名証明書のSHA-256で判定します。
 
 ```sh
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh manager --next'
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh manager --next7'
 ```
 
 次のどちらかの組み合わせで、`check`が`Preflight passed`を返した場合だけ`run`を実行します。`--susfs`はSuSFS Guardもロードします。
@@ -31,9 +32,13 @@ adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh man
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh check --susfs'
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run --susfs'
 
-# KernelSU Next
+# KernelSU Next UAPI 5
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh check --next --susfs'
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run --next --susfs'
+
+# KernelSU Next UAPI 7
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh check --next7 --susfs'
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run --next7 --susfs'
 ```
 
 SuSFSが不要な場合は両コマンドから`--susfs`を外します。全モジュールを無効にする場合は`run`に`--disable-modules`を追加します。fingerprintまたはセキュリティパッチの警告を確認して続行する場合は、`check`と`run`の両方に`--ignore-device-warning`を付けます。カーネル、bootloaderロック、SELinuxの確認は解除されません。

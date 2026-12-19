@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.ImageView;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -28,7 +29,6 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.MaterialColors;
@@ -107,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
     private MaterialButton safeRootButton;
     private MaterialButton continueButton;
     private MaterialButton cancelWarningButton;
-    private MaterialButtonToggleGroup variantGroup;
+    private RadioGroup variantGroup;
     private MaterialSwitch susfsSwitch;
 
     private final Runnable resetCopyButtonTask = () -> {
@@ -366,7 +366,9 @@ public class MainActivity extends AppCompatActivity {
     /** root 起動ボタン押下時の Shizuku 状態・権限確認と処理開始を行う。 */
     private void onRootClick(boolean disableModules) {
         selectedDisableModules = disableModules;
-        selectedVariant = variantGroup.getCheckedButtonId() == R.id.nextChoice ? "next" : "ksu";
+        int selected = variantGroup.getCheckedRadioButtonId();
+        selectedVariant = selected == R.id.next7Choice ? "next7"
+                : selected == R.id.nextChoice ? "next" : "ksu";
         selectedSusfs = susfsSwitch.isChecked();
         pendingStart = true;
         setRootButtonsEnabled(false);
@@ -492,7 +494,8 @@ public class MainActivity extends AppCompatActivity {
             refreshInfo();
         } else if (status.startsWith("STATE=WARNING")) {
             selectedDisableModules = status.contains("MODULE_MODE=disabled");
-            selectedVariant = status.contains("ROOT_VARIANT=next") ? "next" : "ksu";
+            selectedVariant = status.contains("ROOT_VARIANT=next7") ? "next7"
+                    : status.contains("ROOT_VARIANT=next") ? "next" : "ksu";
             selectedSusfs = status.contains("SUSFS=true");
             setStatus(StatusTone.WARNING, R.string.device_mismatch_title,
                     R.string.device_mismatch_message);
@@ -543,7 +546,10 @@ public class MainActivity extends AppCompatActivity {
         selinuxValue.setText(extractValue(info, "selinux"));
         kernelValue.setText(extractValue(info, "kernel"));
         ksuManagerValue.setText(managerLabel(extractValue(info, "ksu_manager"), ManagerInfo.KSU));
-        nextManagerValue.setText(managerLabel(extractValue(info, "ksun_manager"), ManagerInfo.NEXT));
+        nextManagerValue.setText("UAPI 5: " + managerLabel(
+                extractValue(info, "ksun_manager"), ManagerInfo.NEXT)
+                + "\nUAPI 7: " + managerLabel(
+                extractValue(info, "ksun7_manager"), ManagerInfo.NEXT7));
         String susfs = extractValue(info, "susfs");
         susfsValue.setText("active".equals(susfs) ? R.string.module_detected
                 : "absent".equals(susfs) ? R.string.not_detected : R.string.root_unknown);
@@ -570,7 +576,7 @@ public class MainActivity extends AppCompatActivity {
 
     private String managerLabel(String status, ManagerInfo manager) {
         if (manager.displayVersion().equals(status)) return status;
-        if (manager == ManagerInfo.NEXT
+        if (manager != ManagerInfo.KSU
                 && ("spoofed:" + manager.displayVersion()).equals(status)) {
             return getString(R.string.manager_spoofed, manager.displayVersion());
         }
@@ -744,9 +750,10 @@ public class MainActivity extends AppCompatActivity {
 
     private String startResponse(String response) {
         if (response == null) return "";
-        ManagerInfo manager = "next".equals(selectedVariant) ? ManagerInfo.NEXT : ManagerInfo.KSU;
-        String name = getString(manager == ManagerInfo.NEXT
-                ? R.string.choice_next : R.string.choice_ksu);
+        ManagerInfo manager = "next7".equals(selectedVariant) ? ManagerInfo.NEXT7
+                : "next".equals(selectedVariant) ? ManagerInfo.NEXT : ManagerInfo.KSU;
+        String name = getString(manager == ManagerInfo.NEXT7 ? R.string.choice_next7
+                : manager == ManagerInfo.NEXT ? R.string.choice_next5 : R.string.choice_ksu);
         if (response.equals("manager_absent")) {
             return getString(R.string.manager_not_installed, name, manager.displayVersion());
         }

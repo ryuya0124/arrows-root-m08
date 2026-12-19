@@ -15,13 +15,14 @@ adb -s "$SERIAL" shell id
 adb -s "$SERIAL" shell 'mkdir -p /data/local/tmp/arrowsroot-m08'
 adb -s "$SERIAL" push app/src/main/assets/. /data/local/tmp/arrowsroot-m08/
 adb -s "$SERIAL" push scripts/adb-assets.sha256 scripts/adb-root-device.sh /data/local/tmp/arrowsroot-m08/
-adb -s "$SERIAL" shell 'chmod 700 /data/local/tmp/arrowsroot-m08 && chmod 700 /data/local/tmp/arrowsroot-m08/timer /data/local/tmp/arrowsroot-m08/m08_ko_patch /data/local/tmp/arrowsroot-m08/ksud-ksu /data/local/tmp/arrowsroot-m08/ksud-next'
+adb -s "$SERIAL" shell 'chmod 700 /data/local/tmp/arrowsroot-m08 && chmod 700 /data/local/tmp/arrowsroot-m08/timer /data/local/tmp/arrowsroot-m08/m08_ko_patch /data/local/tmp/arrowsroot-m08/ksud-ksu /data/local/tmp/arrowsroot-m08/ksud-next /data/local/tmp/arrowsroot-m08/ksud-next7'
 ```
 
 Confirm `id` reports `uid=2000(shell)`. To check Manager detection alone, use the command below. The script recognizes both the standard and official spoofed KernelSU Next builds. For spoofed builds, it checks the version and the signing certificate SHA-256 with the bundled `ksud-next`.
 
 ```sh
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh manager --next'
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh manager --next7'
 ```
 
 Use one matching command pair below. Run `run` only if `check` reports `Preflight passed`. `--susfs` also loads SuSFS Guard.
@@ -31,9 +32,13 @@ Use one matching command pair below. Run `run` only if `check` reports `Prefligh
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh check --susfs'
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run --susfs'
 
-# KernelSU Next
+# KernelSU Next UAPI 5
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh check --next --susfs'
 adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run --next --susfs'
+
+# KernelSU Next UAPI 7
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh check --next7 --susfs'
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run --next7 --susfs'
 ```
 
 Remove `--susfs` from both commands if you do not need it. Add `--disable-modules` to `run` to disable all modules before startup. After reviewing a fingerprint or security patch mismatch, add `--ignore-device-warning` to both `check` and `run` to proceed. The kernel, locked bootloader, and SELinux checks remain mandatory.

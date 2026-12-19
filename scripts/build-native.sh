@@ -11,4 +11,5 @@ python3 "${project_dir}/scripts/make-symbols.py"
 shasum -a 256 "${assets}/timer" "${assets}/m08_ko_patch" "${assets}/syms.txt" \
     "${assets}/kernelsu-ksu-original.ko" "${assets}/kernelsu-next-original.ko" \
     "${assets}/ksud-ksu" "${assets}/ksud-next" \
+    "${assets}/kernelsu-next7-original.ko" "${assets}/ksud-next7" \
     "${assets}/susfs-guard-original.ko" "${assets}/disable_modules.sh"
