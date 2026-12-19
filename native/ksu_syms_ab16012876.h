@@ -293,6 +293,6 @@ static const struct preresolved_sym ksu_preresolved[] = {
     { "vsnprintf", 0xffffffc008ff4a1cUL },
 };
 
-#define KSU_PRERESOLVED_COUNT 276
+#define KSU_PRERESOLVED_COUNT ((int)(sizeof(ksu_preresolved) / sizeof(ksu_preresolved[0])))
 
 #endif /* KSU_SYMS_AB16012876_H */
