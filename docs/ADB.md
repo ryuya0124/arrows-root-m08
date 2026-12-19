@@ -18,7 +18,13 @@ adb -s "$SERIAL" push scripts/adb-assets.sha256 scripts/adb-root-device.sh /data
 adb -s "$SERIAL" shell 'chmod 700 /data/local/tmp/arrowsroot-m08 && chmod 700 /data/local/tmp/arrowsroot-m08/timer /data/local/tmp/arrowsroot-m08/m08_ko_patch /data/local/tmp/arrowsroot-m08/ksud-ksu /data/local/tmp/arrowsroot-m08/ksud-next'
 ```
 
-`id`が`uid=2000(shell)`であることを確認します。次のどちらかの組み合わせで、`check`が`Preflight passed`を返した場合だけ`run`を実行します。`--susfs`はSuSFS Guardもロードします。
+`id`が`uid=2000(shell)`であることを確認します。まずManagerの検出だけを確認できます。KernelSU Nextは標準版と公式spoofed版の両方に対応し、spoofed版は版コード・版名と同梱`ksud-next`による署名証明書のSHA-256で判定します。
+
+```sh
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh manager --next'
+```
+
+次のどちらかの組み合わせで、`check`が`Preflight passed`を返した場合だけ`run`を実行します。`--susfs`はSuSFS Guardもロードします。
 
 ```sh
 # KernelSU
@@ -32,4 +38,4 @@ adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run
 
 SuSFSが不要な場合は両コマンドから`--susfs`を外します。全モジュールを無効にする場合は`run`に`--disable-modules`を追加します。fingerprintまたはセキュリティパッチの警告を確認して続行する場合は、`check`と`run`の両方に`--ignore-device-warning`を付けます。カーネル、bootloaderロック、SELinuxの確認は解除されません。
 
-`check`はroot取得を始めず、端末条件、Manager、ファイルのSHA-256、同じ起動での試行記録を確認します。スクリプトは[`scripts/adb-root-device.sh`](../scripts/adb-root-device.sh)にあります。`KernelSU root is already active`なら`run`は不要です。
+`manager`はroot取得と端末条件の確認を行わず、Managerだけを調べます。`check`はroot取得を始めず、端末条件、Manager、ファイルのSHA-256、同じ起動での試行記録を確認します。スクリプトは[`scripts/adb-root-device.sh`](../scripts/adb-root-device.sh)にあります。`KernelSU root is already active`なら`run`は不要です。

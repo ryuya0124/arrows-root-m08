@@ -18,7 +18,13 @@ adb -s "$SERIAL" push scripts/adb-assets.sha256 scripts/adb-root-device.sh /data
 adb -s "$SERIAL" shell 'chmod 700 /data/local/tmp/arrowsroot-m08 && chmod 700 /data/local/tmp/arrowsroot-m08/timer /data/local/tmp/arrowsroot-m08/m08_ko_patch /data/local/tmp/arrowsroot-m08/ksud-ksu /data/local/tmp/arrowsroot-m08/ksud-next'
 ```
 
-Confirm `id` reports `uid=2000(shell)`. Use one matching command pair below. Run `run` only if `check` reports `Preflight passed`. `--susfs` also loads SuSFS Guard.
+Confirm `id` reports `uid=2000(shell)`. To check Manager detection alone, use the command below. The script recognizes both the standard and official spoofed KernelSU Next builds. For spoofed builds, it checks the version and the signing certificate SHA-256 with the bundled `ksud-next`.
+
+```sh
+adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh manager --next'
+```
+
+Use one matching command pair below. Run `run` only if `check` reports `Preflight passed`. `--susfs` also loads SuSFS Guard.
 
 ```sh
 # KernelSU
@@ -32,4 +38,4 @@ adb -s "$SERIAL" shell 'sh /data/local/tmp/arrowsroot-m08/adb-root-device.sh run
 
 Remove `--susfs` from both commands if you do not need it. Add `--disable-modules` to `run` to disable all modules before startup. After reviewing a fingerprint or security patch mismatch, add `--ignore-device-warning` to both `check` and `run` to proceed. The kernel, locked bootloader, and SELinux checks remain mandatory.
 
-`check` does not start root. It checks the device, Manager, asset SHA-256 values, and the boot attempt record. The script is [`scripts/adb-root-device.sh`](../scripts/adb-root-device.sh). If it reports `KernelSU root is already active`, do not run again.
+`manager` checks the Manager without starting root or checking the device profile. `check` does not start root. It checks the device, Manager, asset SHA-256 values, and the boot attempt record. The script is [`scripts/adb-root-device.sh`](../scripts/adb-root-device.sh). If it reports `KernelSU root is already active`, do not run again.
