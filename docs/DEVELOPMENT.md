@@ -54,7 +54,7 @@ boot ID `fa495e2d-c461-4d95-8542-5d2b3e8e215b`では未rootからアプリのボ
 
 v0.5.1ではボタン押下時のManager確認も追加した。実機の両Managerは要求版と一致した。API 37エミュレーターにManagerを入れず、初期選択のNextでボタンを押すと「Install KernelSU Next Manager v3.4.2 (33355) first.」と表示され、Shizukuやroot起動に進まなかった。
 
-v0.5.2では公式v3.4.2の通常版・spoofed版APKを取得し、`apksigner`で両者の証明書SHA-256が一致すること、`aapt`でspoofed版のパッケージ名が`kqvdie.zeykvw.hpbcyd`、版が`v3.4.2-spoofed (33355)`であることを確認した。API 37エミュレーターではこのAPKを一時インストールし、`am start -n kqvdie.zeykvw.hpbcyd/.ui.MainActivity`で起動できた。暗黙的な`am start -a MAIN -c LAUNCHER -p ...`は起動できなかったため、アプリではPackageManagerが解決した明示的コンポーネントを使用する。エミュレーターからAPKは削除済み。M08実機でのspoofed版root起動は未検証。
+v0.5.2では公式v3.4.2の通常版・spoofed版APKを取得し、`apksigner`で両者の証明書SHA-256が一致すること、`aapt`でspoofed版のパッケージ名が`kqvdie.zeykvw.hpbcyd`、版が`v3.4.2-spoofed (33355)`であることを確認した。API 37エミュレーターではこのAPKを一時インストールし、`am start -n kqvdie.zeykvw.hpbcyd/.ui.MainActivity`で起動できた。暗黙的な`am start -a MAIN -c LAUNCHER -p ...`は起動できなかったため、アプリではPackageManagerが解決した明示的コンポーネントを使用する。デバッグビルドだけにパッケージ列挙権限を与えた計測テストは`ManagerDiscovery`から`kqvdie.zeykvw.hpbcyd`と`v3.4.2-spoofed`を返して成功した。アダプティブアイコンはエミュレーターのランチャーで表示を確認した。M08実機でのspoofed版root起動は未検証。
 
 ## ライセンス
 
