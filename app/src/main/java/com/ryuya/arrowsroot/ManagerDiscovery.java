@@ -57,6 +57,15 @@ final class ManagerDiscovery {
         // cannot receive superuser access.
         if (manager == ManagerInfo.KSU || mismatch.found) return mismatch;
 
+        Result spoofed = findSpoofed(pm, manager);
+        return spoofed.found ? spoofed : mismatch;
+    }
+
+    /** Report an installed official spoofed Manager even if standard is present. */
+    static Result findSpoofed(PackageManager pm, ManagerInfo manager) {
+        Result mismatch = new Result();
+        if (manager == ManagerInfo.KSU) return mismatch;
+
         // Shell UID can enumerate installed packages without QUERY_ALL_PACKAGES in our APK.
         // Narrow by the upstream spoof script's version suffix before reading certificates.
         for (PackageInfo installed : pm.getInstalledPackages(

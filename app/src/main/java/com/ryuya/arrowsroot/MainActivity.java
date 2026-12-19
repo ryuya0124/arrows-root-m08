@@ -549,8 +549,26 @@ public class MainActivity extends AppCompatActivity {
         ksuManagerValue.setText(managerLabel(extractValue(info, "ksu_manager"), ManagerInfo.KSU));
         String next5 = extractValue(info, "ksun_manager");
         String next7 = extractValue(info, "ksun7_manager");
-        nextManagerValue.setText("UAPI 5: " + managerLabel(next5, ManagerInfo.NEXT)
-                + "\nUAPI 7: " + managerLabel(next7, ManagerInfo.NEXT7));
+        String next5Spoofed = extractValue(info, "ksun_spoofed_manager");
+        String next7Spoofed = extractValue(info, "ksun7_spoofed_manager");
+        StringBuilder nextSummary = new StringBuilder("UAPI 5: ")
+                .append(managerLabel(next5, ManagerInfo.NEXT));
+        if (managerReady(next5Spoofed, ManagerInfo.NEXT)
+                && !next5.startsWith("spoofed:")) {
+            nextSummary.append("\n  ").append(getString(R.string.manager_spoofed_also_installed,
+                    ManagerInfo.NEXT.displayVersion()));
+        }
+        nextSummary.append("\nUAPI 7: ").append(managerLabel(next7, ManagerInfo.NEXT7));
+        if (managerReady(next7Spoofed, ManagerInfo.NEXT7)
+                && !next7.startsWith("spoofed:")) {
+            nextSummary.append("\n  ").append(getString(R.string.manager_spoofed_also_installed,
+                    ManagerInfo.NEXT7.displayVersion()));
+        }
+        nextManagerValue.setText(nextSummary);
+        setSpoofedChoiceLabel(R.id.nextChoice, R.string.choice_next5_detail,
+                next5.startsWith("spoofed:"));
+        setSpoofedChoiceLabel(R.id.next7Choice, R.string.choice_next7_detail,
+                next7.startsWith("spoofed:"));
         if (!managerChoiceInitialized) {
             managerChoiceInitialized = true;
             boolean ksuReady = managerReady(extractValue(info, "ksu_manager"), ManagerInfo.KSU);
@@ -600,6 +618,18 @@ public class MainActivity extends AppCompatActivity {
     private static boolean managerReady(String status, ManagerInfo manager) {
         return manager.displayVersion().equals(status)
                 || ("spoofed:" + manager.displayVersion()).equals(status);
+    }
+
+    private void setSpoofedChoiceLabel(int choiceId, int labelId, boolean spoofed) {
+        String label = getString(labelId);
+        if (spoofed) {
+            int separator = label.indexOf('\n');
+            if (separator > 0) {
+                label = label.substring(0, separator) + getString(R.string.spoofed_choice_suffix)
+                        + label.substring(separator);
+            }
+        }
+        ((TextView) findViewById(choiceId)).setText(label);
     }
 
     /** KernelSU root 状態バッジの表示文言と配色を更新する。 */

@@ -118,6 +118,8 @@ public class UserService extends IUserService.Stub {
                     "ksu_manager=" + managerStatus(ManagerInfo.KSU) + "\n" +
                     "ksun_manager=" + managerStatus(ManagerInfo.NEXT) + "\n" +
                     "ksun7_manager=" + managerStatus(ManagerInfo.NEXT7) + "\n" +
+                    "ksun_spoofed_manager=" + spoofedManagerStatus(ManagerInfo.NEXT) + "\n" +
+                    "ksun7_spoofed_manager=" + spoofedManagerStatus(ManagerInfo.NEXT7) + "\n" +
                     "susfs=" + (hasSusfsGuard() ? "active" : "absent");
         } catch (Exception e) { return "info error: " + e; }
     }
@@ -138,6 +140,17 @@ public class UserService extends IUserService.Stub {
             return installed.found ? ManagerInfo.MISMATCH : "absent";
         } catch (Exception ignored) {
             // 一方の照会に失敗しても他の端末情報は表示する。
+        }
+        return "absent";
+    }
+
+    private String spoofedManagerStatus(ManagerInfo manager) {
+        try {
+            if (packageManager != null &&
+                    ManagerDiscovery.findSpoofed(packageManager, manager).ready)
+                return "spoofed:" + manager.displayVersion();
+        } catch (Exception ignored) {
+            // A separate Manager query must not hide the rest of device info.
         }
         return "absent";
     }
