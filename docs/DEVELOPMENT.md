@@ -6,16 +6,16 @@
 
 対象はFCNT M08の`6.1.157-android14-11-g14047afecd8b-ab16012876`、Android 16、2026-11-01セキュリティパッチ。BLU、bootイメージ、パーティションは変更しない。Shizuku UserServiceまたはADB shellのuid 2000から一時的なroot取得を試行する。既存rootが検出された場合はロードせず状態だけを返す。
 
-起動する実装はKernelSU v3.3.2またはKernelSU Next v3.4.2から選ぶ。前者には`me.weishu.kernelsu` v3.3.2（32767）、後者には`com.rifsxd.ksunext` v3.4.2（33355）を要求する。選択はManagerの検出だけでなく、KO、`ksud`、Nextの`late-load --package-name`に反映する。SuSFS Guard LKM v2.3.0-gkiは任意で選択し、どちらの`ksud insmod`経路でも同じGuardをロードする。公式KernelSU ManagerにはSuSFS専用UIがなく、アプリ内のスイッチはGuardのロードだけを制御する。
+起動する実装はKernelSU v3.3.2またはKernelSU Next v3.4.2から選ぶ。前者には`me.weishu.kernelsu` v3.3.2（32767）、後者には標準版`com.rifsxd.ksunext` v3.4.2（33355）または公式spoofed版`v3.4.2-spoofed`（33355）を要求する。spoofed版のパッケージ名はビルド時にランダム化されるため、Shizuku shell UIDのPackageManagerからインストール済みパッケージを列挙し、公式署名証明書のSHA-256 `79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7`を照合する。再署名APKは受け付けない。選択はManagerの検出だけでなく、KO、`ksud`、Nextの`late-load --package-name`に反映する。SuSFS Guard LKM v2.3.0-gkiは任意で選択し、どちらの`ksud insmod`経路でも同じGuardをロードする。公式KernelSU ManagerにはSuSFS専用UIがなく、アプリ内のスイッチはGuardのロードだけを制御する。
 
 ## 起動経路
 
-1. アプリは起動ボタン押下時にPackageManagerで選択したManagerのインストール・`versionName`・`longVersionCode`を確認する。Androidのpackage visibilityには2パッケージを明示する。UserServiceもuid、カーネル、bootloaderロック、SELinux、fingerprint、セキュリティパッチ、Manager版、アセットのSHA-256を再検査する。fingerprintとパッチだけは警告後に明示的に続行できる。
+1. アプリはShizuku UserService接続後にPackageManagerで選択したManagerのインストール・署名・`versionName`・`longVersionCode`を確認する。起動前とパイプライン内の両方で検査し、検出した実パッケージ名をNextの`ksud late-load --package-name`へ渡す。UserServiceもuid、カーネル、bootloaderロック、SELinux、fingerprint、セキュリティパッチ、アセットのSHA-256を再検査する。fingerprintとパッチだけは警告後に明示的に続行できる。
 2. boot IDごとに1回の試行記録を作り、`timer leak`でKASLR slideを測る。
 3. `m08_ko_patch`で選択した公式KOをM08のvermagicと現在のslideに合わせる。`track_throne`の`init_cred`参照と`setenforce`呼び出しを修正し、KernelSUは244、Nextは229シンボルを解決する。
 4. `timer checkko`で絶対アドレスを照合し、`timer capload`でKOをロードする。ロード用の起動固有KOは削除する。
 5. SuSFSを選択した場合はGuardを同様にパッチし、97シンボルを解決して`timer checkko`で確認した後、選択した`ksud insmod`でロードする。Guardはshellから自分の`/sys/module`を隠すため、`su -c test -d /sys/module/susfs_guard_lkm`で確認して起動固有KOを削除する。
-6. 全モジュール無効起動の場合は`disable_modules.sh mark`を実行する。次に選択した`ksud late-load --allow-shell`を実行し、必要に応じて無効化の印を再確認する。最後に`su -c id`とSELinux Enforcingを確認する。
+6. 全モジュール無効起動の場合は`disable_modules.sh mark`を実行する。次に選択した`ksud late-load --allow-shell`を実行する。Next v3.4.2の`ksud`はManager再起動時のActivityクラス名を標準版に固定しているため、spoofed版ではランチャーIntentで起動し直す。必要に応じて無効化の印を再確認し、最後に`su -c id`とSELinux Enforcingを確認する。
 
 `timer checkko`は未解決シンボルの残存を拒否し、KernelSU 243＋`init_cred`、Next 228＋`init_cred`、Guard 97のアドレスを照合する。`timer capload`はGuardを受け付けない。警告画面では起動モードとSuSFS設定を固定し、boot IDが変わった場合は続行を拒否する。
 
@@ -53,6 +53,8 @@ boot ID `fa495e2d-c461-4d95-8542-5d2b3e8e215b`では未rootからアプリのボ
 この端末のShizuku 13.6.0のADBスターターは圧縮済みAPK内の`librish.so`を直接読み込めず、`UnsatisfiedLinkError`で停止した。検証時は抽出済み`lib/arm64/librish.so`を`-Dshizuku.library.path`に指定してshellユーザーからサーバーを起動した。root起動後に重複したShizukuサーバーは両プロセスを停止して単一サーバーで再接続した。UIのGuard表示はroot権限でモジュールの存在を確認するもので、個々のSuSFSフックの挙動までは判定しない。
 
 v0.5.1ではボタン押下時のManager確認も追加した。実機の両Managerは要求版と一致した。API 37エミュレーターにManagerを入れず、初期選択のNextでボタンを押すと「Install KernelSU Next Manager v3.4.2 (33355) first.」と表示され、Shizukuやroot起動に進まなかった。
+
+v0.5.2では公式v3.4.2の通常版・spoofed版APKを取得し、`apksigner`で両者の証明書SHA-256が一致すること、`aapt`でspoofed版のパッケージ名が`kqvdie.zeykvw.hpbcyd`、版が`v3.4.2-spoofed (33355)`であることを確認した。API 37エミュレーターではこのAPKを一時インストールし、`am start -n kqvdie.zeykvw.hpbcyd/.ui.MainActivity`で起動できた。暗黙的な`am start -a MAIN -c LAUNCHER -p ...`は起動できなかったため、アプリではPackageManagerが解決した明示的コンポーネントを使用する。エミュレーターからAPKは削除済み。M08実機でのspoofed版root起動は未検証。
 
 ## ライセンス
 
