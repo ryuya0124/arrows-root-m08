@@ -1,5 +1,8 @@
 package com.ryuya.arrowsroot;
 
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.system.Os;
 
 import java.io.ByteArrayOutputStream;
@@ -45,9 +48,10 @@ public class UserService extends IUserService.Stub {
     private volatile boolean warningDisableModules;
     private volatile String warningVariant;
     private volatile boolean warningSusfs;
+    private final PackageManager packageManager;
 
-    public UserService() { }
-    public UserService(android.content.Context context) { }
+    public UserService() { packageManager = null; }
+    public UserService(Context context) { packageManager = context.getPackageManager(); }
 
     @Override public void destroy() { System.exit(0); }
     @Override public void exit() { destroy(); }
@@ -66,6 +70,16 @@ public class UserService extends IUserService.Stub {
                 return "root mode changed; cancel warning first";
         } else if (ignoreDeviceWarning) {
             return "no device warning to override";
+        }
+        if (packageManager == null) return "manager_check_failed|service context unavailable";
+        try {
+            ManagerDiscovery.Result installed = ManagerDiscovery.find(packageManager,
+                    "next".equals(variant) ? ManagerInfo.NEXT : ManagerInfo.KSU);
+            if (!installed.found) return "manager_absent";
+            if (!installed.ready) return "manager_wrong_version|" + installed.versionName
+                    + "|" + installed.versionCode;
+        } catch (Exception e) {
+            return "manager_check_failed|" + e.getMessage();
         }
         state = "RUNNING";
         log.setLength(0);
@@ -109,12 +123,14 @@ public class UserService extends IUserService.Stub {
         state = "SUCCESS";
     }
 
-    private static String managerStatus(ManagerInfo manager) {
+    private String managerStatus(ManagerInfo manager) {
         try {
-            Result result = run(4, "dumpsys", "-t", "2", "package", manager.packageName);
-            if (result.exit == 0) return manager.statusFromDump(result.output);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
+            if (packageManager == null) return "absent";
+            ManagerDiscovery.Result installed = ManagerDiscovery.find(packageManager, manager);
+            if (installed.ready) return manager == ManagerInfo.NEXT
+                    && !manager.packageName.equals(installed.packageName)
+                    ? "spoofed:" + manager.displayVersion() : manager.displayVersion();
+            return installed.found ? ManagerInfo.MISMATCH : "absent";
         } catch (Exception ignored) {
             // 一方の照会に失敗しても他の端末情報は表示する。
         }
@@ -163,10 +179,14 @@ public class UserService extends IUserService.Stub {
             }
             ManagerInfo selectedManager = "next".equals(variant)
                     ? ManagerInfo.NEXT : ManagerInfo.KSU;
-            String managerStatus = managerStatus(selectedManager);
-            require(selectedManager.displayVersion().equals(managerStatus),
-                    selectedManager.packageName + " " + selectedManager.displayVersion()
-                            + " required; found " + managerStatus);
+            require(packageManager != null, "manager service context unavailable");
+            ManagerDiscovery.Result installedManager =
+                    ManagerDiscovery.find(packageManager, selectedManager);
+            require(installedManager.ready,
+                    selectedManager.displayVersion() + " required; found "
+                            + (installedManager.found ? installedManager.versionName : "absent"));
+            String managerPackage = installedManager.packageName;
+            append("Manager: " + managerPackage + " " + installedManager.versionName);
 
             File dir = new File(DIR);
             require(dir.isDirectory() || dir.mkdirs(), "cannot create staging directory");
@@ -258,9 +278,21 @@ public class UserService extends IUserService.Stub {
 
             append("Starting KernelSU userspace");
             Result late = run(90, "su", "-c", ksud + " late-load --allow-shell"
-                    + ("next".equals(variant) ? " --package-name com.rifsxd.ksunext" : ""));
+                    + ("next".equals(variant) ? " --package-name " + managerPackage : ""));
             append(late.output);
             require(late.exit == 0, "ksud late-load failed");
+            if ("next".equals(variant) && !ManagerInfo.NEXT.packageName.equals(managerPackage)) {
+                // v3.4.2 ksud restarts the requested package, but its Activity class is
+                // hard-coded to the standard build. Resolve the spoofed build's launcher.
+                Intent launcher = packageManager.getLaunchIntentForPackage(managerPackage);
+                if (launcher != null && launcher.getComponent() != null) {
+                    Result launch = run(12, "am", "start", "-n",
+                            launcher.getComponent().flattenToString());
+                    append("Spoofed Manager launch: " + launch.output.trim());
+                } else {
+                    append("Spoofed Manager launcher unavailable; open Manager manually");
+                }
+            }
             if (disableModules) {
                 Result verify = run(15, "su", "-c", "sh " + DIR + "/disable_modules.sh verify");
                 require(verify.exit == 0 && verify.output.contains("MODULES_DISABLED="),
@@ -269,7 +301,7 @@ public class UserService extends IUserService.Stub {
             }
             require(hasKsuRoot(), "su did not return KernelSU uid 0");
             requireValue("SELinux after load", "Enforcing", "getenforce");
-            append("SUCCESS: " + selectedManager.packageName + " uid 0, SELinux Enforcing"
+            append("SUCCESS: " + managerPackage + " uid 0, SELinux Enforcing"
                     + (enableSusfs ? ", SuSFS Guard loaded" : "") + "; root lasts until reboot");
             state = "SUCCESS";
         } catch (Exception e) {

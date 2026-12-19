@@ -17,12 +17,12 @@ The supported M08 runs Android 16, build `W1VH36H.80-34-2-2-1-12-4`, security pa
 ## Use
 
 1. Install the APK from [Releases](https://github.com/ryuya0124/arrows-root-m08/releases).
-2. Install either [KernelSU Manager v3.3.2](https://github.com/tiann/KernelSU/releases/tag/v3.3.2) or [KernelSU Next Manager v3.4.2](https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2).
+2. Install either [KernelSU Manager v3.3.2](https://github.com/tiann/KernelSU/releases/tag/v3.3.2) or [KernelSU Next Manager v3.4.2](https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2). Both the official standard and spoofed KernelSU Next builds are supported.
 3. Start [Shizuku](https://shizuku.rikka.app/guide/setup/) in ADB shell mode and grant this app permission.
 4. KernelSU Next with SuSFS Guard is selected by default. Change either setting if needed.
 5. Tap **Start selected root**, or the button that disables every module before startup.
 
-When you tap a root button, the app checks that the selected Manager is installed at the required version. It shows an error and stops before startup if either check fails.
+When you tap a root button, the app checks the selected Manager through Shizuku. It identifies the official spoofed KernelSU Next build by its signing certificate and version `v3.4.2-spoofed (33355)`, regardless of its randomized package name. It shows an error and stops before startup if the Manager is missing or has the wrong version. APKs re-signed by third parties are not detected.
 
 When root is already active, the app shows its status and leaves root and modules untouched. The SuSFS status checks for Guard as root. Configure SuSFS with `ksud` or a SuSFS tool; the official KernelSU Manager has no dedicated SuSFS settings screen.
 
@@ -30,6 +30,6 @@ Disabling all modules creates a `disable` file in each module. They remain disab
 
 ## Without Shizuku
 
-Use the bundled tools from a PC's ADB shell. Extract the source bundle ZIP and follow the [ADB guide](docs/ADB.en.md). Run `check` first; only `run` starts a root attempt.
+Use the bundled tools from a PC's ADB shell. Extract the source bundle ZIP and follow the [ADB guide](docs/ADB.en.md). Run `check` first; only `run` starts a root attempt. The ADB script expects the standard Manager package name; automatic spoofed Manager discovery is available in the app's Shizuku path.
 
 See the [developer documentation](docs/DEVELOPMENT.md) for build details and technical limitations. The app uses Material 3 and supports Japanese and English.

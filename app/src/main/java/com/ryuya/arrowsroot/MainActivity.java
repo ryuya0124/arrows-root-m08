@@ -368,7 +368,6 @@ public class MainActivity extends AppCompatActivity {
         selectedDisableModules = disableModules;
         selectedVariant = variantGroup.getCheckedButtonId() == R.id.nextChoice ? "next" : "ksu";
         selectedSusfs = susfsSwitch.isChecked();
-        if (!checkSelectedManager()) return;
         pendingStart = true;
         setRootButtonsEnabled(false);
         try {
@@ -393,28 +392,6 @@ public class MainActivity extends AppCompatActivity {
             setRootButtonsEnabled(true);
             setStatus(StatusTone.ERROR, R.string.shizuku_connect_fail_title, e.getMessage());
         }
-    }
-
-    /** ボタン押下時に、選択したKOに対応するManagerの導入と版を確認する。 */
-    private boolean checkSelectedManager() {
-        ManagerInfo manager = "next".equals(selectedVariant) ? ManagerInfo.NEXT : ManagerInfo.KSU;
-        int nameRes = manager == ManagerInfo.NEXT ? R.string.choice_next : R.string.choice_ksu;
-        String name = getString(nameRes);
-        String message;
-        try {
-            PackageInfo installed = getPackageManager().getPackageInfo(manager.packageName,
-                    PackageManager.PackageInfoFlags.of(0));
-            if (manager.matches(installed.versionName, installed.getLongVersionCode())) return true;
-            message = getString(R.string.manager_wrong_version, name, manager.displayVersion(),
-                    String.valueOf(installed.versionName), installed.getLongVersionCode());
-        } catch (PackageManager.NameNotFoundException e) {
-            message = getString(R.string.manager_not_installed, name, manager.displayVersion());
-        } catch (Exception e) {
-            message = getString(R.string.manager_check_failed, name, e.getMessage());
-        }
-        setStatus(StatusTone.WARNING, R.string.start_rejected_title, message);
-        logText.setText(message);
-        return false;
     }
 
     /** Shizuku UserService へバインドする。 */
@@ -593,6 +570,10 @@ public class MainActivity extends AppCompatActivity {
 
     private String managerLabel(String status, ManagerInfo manager) {
         if (manager.displayVersion().equals(status)) return status;
+        if (manager == ManagerInfo.NEXT
+                && ("spoofed:" + manager.displayVersion()).equals(status)) {
+            return getString(R.string.manager_spoofed, manager.displayVersion());
+        }
         if (ManagerInfo.MISMATCH.equals(status)) {
             return getString(R.string.manager_mismatch, manager.displayVersion());
         }
@@ -763,6 +744,25 @@ public class MainActivity extends AppCompatActivity {
 
     private String startResponse(String response) {
         if (response == null) return "";
+        ManagerInfo manager = "next".equals(selectedVariant) ? ManagerInfo.NEXT : ManagerInfo.KSU;
+        String name = getString(manager == ManagerInfo.NEXT
+                ? R.string.choice_next : R.string.choice_ksu);
+        if (response.equals("manager_absent")) {
+            return getString(R.string.manager_not_installed, name, manager.displayVersion());
+        }
+        if (response.startsWith("manager_wrong_version|")) {
+            String[] parts = response.split("\\|", 3);
+            if (parts.length == 3) {
+                try {
+                    return getString(R.string.manager_wrong_version, name, manager.displayVersion(),
+                            parts[1], Long.parseLong(parts[2]));
+                } catch (NumberFormatException ignored) { }
+            }
+        }
+        if (response.startsWith("manager_check_failed|")) {
+            return getString(R.string.manager_check_failed, name,
+                    response.substring("manager_check_failed|".length()));
+        }
         switch (response) {
             case "already running": return getString(R.string.already_running);
             case "already succeeded": return getString(R.string.already_succeeded);

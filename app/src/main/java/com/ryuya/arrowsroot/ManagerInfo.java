@@ -25,28 +25,9 @@ enum ManagerInfo {
                 && versionCode.equals(Long.toString(installedCode));
     }
 
-    /** 別パッケージや過去の版の情報を混ぜず、対象の先頭のレコードだけを読む。 */
-    String statusFromDump(String dump) {
-        String header = "Package [" + packageName + "]";
-        boolean found = false;
-        String name = null;
-        String code = null;
-        for (String raw : dump.split("\n")) {
-            String line = raw.trim();
-            if (!found) {
-                found = line.startsWith(header);
-            } else if (line.startsWith("Package [") || (!line.isEmpty() && !raw.startsWith(" "))) {
-                break;
-            } else if (line.startsWith("versionCode=")) {
-                code = line.substring("versionCode=".length()).split("\\s+", 2)[0];
-            } else if (line.startsWith("versionName=")) {
-                name = line.substring("versionName=".length());
-            }
-            if (name != null && code != null) {
-                return versionName.equals(name) && versionCode.equals(code)
-                        ? displayVersion() : MISMATCH;
-            }
-        }
-        return "absent";
+    boolean matchesSpoofed(String installedName, long installedCode) {
+        return this == NEXT && (versionName + "-spoofed").equals(installedName)
+                && versionCode.equals(Long.toString(installedCode));
     }
+
 }

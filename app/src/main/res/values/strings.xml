@@ -16,6 +16,7 @@
     <string name="manager_not_installed">%1$s Manager %2$s をインストールしてください。</string>
     <string name="manager_wrong_version">%1$s Manager %2$s が必要です。現在: %3$s (%4$d)</string>
     <string name="manager_check_failed">%1$s Managerを確認できません: %2$s</string>
+    <string name="manager_spoofed">%1$s・spoofed版</string>
     <string name="not_detected">未検出</string>
     <string name="module_detected">検出済み</string>
     <string name="execution_log">実行ログ</string>
