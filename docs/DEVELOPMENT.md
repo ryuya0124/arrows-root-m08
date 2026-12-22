@@ -60,6 +60,8 @@ v0.5.3ではADBスクリプトにもspoofed版の検出を追加した。`manage
 
 v0.5.9では`ksu_syms_ab16012876.h`に277件あるシンボルの件数定義が276に固定されていた問題を修正した。旧版でUAPI 5＋SuSFS Guardを試すと、KOのパッチは`PATCHED=229/97 MISSING=0`だが、Guardの`vsnprintf`が検査範囲から外れ、ロード前の`checkko`で失敗した。件数を配列長から計算する修正版では同じbootのUAPI 5とGuardの両KOが`checkko match`になった。次のboot ID `bcc03605-23eb-4584-9d27-4ede79f43e77`でアプリからUAPI 5の公式spoofed Manager（`kqvdie.zeykvw.hpbcyd`）＋Guardを起動し、再起動なしでuid 0／`u:r:ksu:s0`、SELinux Enforcing、Guard検出、`ksud-next susfs version` v2.3.0／`support` Supportedを確認した。カーネルのManager app IDと選択したAPKのUIDは10556で一致し、Manager画面は「動作中」およびバージョン`33355-5`を表示した。
 
+2026-12-22、UAPI 7通常版（`com.rifsxd.ksunext`、33764）ではKOロード後に`su -c`が`/system/bin/su: No such file or directory`となり、旧パイプラインが停止した。loader子プロセスによるManager ID切替は実際には成功していたが、確認行が親プロセスの出力へ伝わらず、アプリは誤って「ID未確認」と表示していた。子の結果を`child_report`で親へ渡し、UAPI 7だけ後半処理を`ksud debug su`のrootシェルから実行するように変更した。UAPI 5と通常KernelSUは従来の`su -c`を使う。boot ID `52dd2c3c-2197-45e3-9adc-d7987a1ac3a9`でv0.5.13-testからUAPI 7＋Guardが動作し、`su -c id`はuid 0／`u:r:ksu:s0`、SELinuxはEnforcing、Guardはrootから検出され、`ksud-next7 susfs version`はv2.3.0を返した。選択したManagerのUIDとカーネルのManager app IDはどちらも10540で一致した。
+
 SuSFS Guard v2.4.0-r8は別リポジトリのプレリリースにある。Android 14 / 6.1向けKOの未解決シンボル146件のうち22件が現在のM08シンボル表にない。配布側は一部機能に`susfs_insmod -p`を必要と記している。アプリ同梱のGuardは、実機で起動確認済みのKernelSU Next v3.4.2リリース付属v2.3.0である。
 
 ## ライセンス

@@ -14,9 +14,29 @@ NEXT7_KSUD_SHA256=8b758c62cfb66a6767357b1cca77edd9ec325daa47a824de9b82b231cf7867
 fail() { echo "ERROR: $*" >&2; exit 1; }
 need() { [ "$1" = "$2" ] || fail "$3: expected '$2', got '$1'"; }
 has_root() {
-    root_id=$(su -c id 2>/dev/null) || return 1
+    if [ -n "${variant:-}" ] && [ -x "$DIR/ksud-$variant" ]; then
+        root_id=$(root_run id 2>/dev/null) || return 1
+    else
+        root_id=$(su -c id 2>/dev/null) || return 1
+    fi
     printf '%s\n' "$root_id" | grep -Fq 'uid=0(root)' &&
         printf '%s\n' "$root_id" | grep -Fq 'u:r:ksu:s0'
+}
+root_run() {
+    if [ "$variant" != next7 ]; then
+        su -c "$1"
+        return $?
+    fi
+    root_output=$(printf '%s\n' "$1" 'rc=$?' 'echo __M08_ROOT_RC__=$rc' exit |
+        "$DIR/ksud-$variant" debug su 2>&1) || {
+        printf '%s\n' "$root_output" >&2
+        return 1
+    }
+    root_rc=$(printf '%s\n' "$root_output" |
+        sed -n 's/^__M08_ROOT_RC__=\([0-9][0-9]*\)$/\1/p' | tail -n 1)
+    [ -n "$root_rc" ] || return 1
+    printf '%s\n' "$root_output" | sed '/^__M08_ROOT_RC__=/d'
+    return "$root_rc"
 }
 valid_slide() {
     printf '%s\n' "$1" | grep -Eq '^0x[0-9a-fA-F]+$' || return 1
@@ -142,6 +162,14 @@ if [ "$actual_fingerprint" != "$FINGERPRINT" ] || [ "$actual_patch" != "$PATCH" 
 fi
 
 detect_manager
+manager_appid=0
+if [ "$variant" != ksu ]; then
+    manager_appid=$(pm list packages -U --user 0 |
+        awk -v name="package:$manager_package" '$1 == name { sub(/^uid:/, "", $2); print $2; exit }')
+    case "$manager_appid" in ''|*[!0-9]*) fail 'selected Manager app ID unavailable' ;; esac
+    [ "$manager_appid" -ge 10000 ] && [ "$manager_appid" -le 19999 ] ||
+        fail "invalid selected Manager app ID: $manager_appid"
+fi
 [ -d "$DIR" ] || fail "assets missing: $DIR"
 (cd "$DIR" && sha256sum -cs adb-assets.sha256) || fail 'asset SHA-256 verification failed'
 for tool in timer m08_ko_patch "ksud-$variant"; do
@@ -197,7 +225,7 @@ if [ "$enable_susfs" -eq 1 ]; then
 fi
 
 echo 'Loading KernelSU LKM...'
-if load=$($DIR/timer capload 2>&1); then
+if load=$($DIR/timer capload "$manager_appid" 2>&1); then
     :
 else
     printf '%s\n' "$load" >&2
@@ -206,19 +234,23 @@ fi
 printf '%s\n' "$load"
 printf '%s\n' "$load" | grep -Fq 'report=1 load_ret=0' || fail 'LKM load result mismatch'
 printf '%s\n' "$load" | grep -Fq 'enforce=1' || fail 'SELinux state mismatch after load'
+if [ "$variant" != ksu ]; then
+    printf '%s\n' "$load" | grep -Fq "MANAGER_APPID=$manager_appid" ||
+        fail 'selected Manager app ID was not verified by the loader'
+fi
 rm -f "$KO" "$patched" || fail 'loaded, but could not remove boot-specific KO'
 
 if [ "$enable_susfs" -eq 1 ]; then
-    su -c "$DIR/ksud-$variant insmod $guard_patched" || fail 'SuSFS Guard load failed'
-    su -c 'test -d /sys/module/susfs_guard_lkm' || fail 'SuSFS Guard was not detected after load'
+    root_run "$DIR/ksud-$variant insmod $guard_patched" || fail 'SuSFS Guard load failed'
+    root_run 'test -d /sys/module/susfs_guard_lkm' || fail 'SuSFS Guard was not detected after load'
     rm -f "$guard_patched" || fail 'cannot remove boot-specific SuSFS KO'
 fi
 
 if [ "$disable_modules" -eq 1 ]; then
-    su -c "sh $DIR/disable_modules.sh mark" || fail 'module disable failed; late-load not started'
+    root_run "sh $DIR/disable_modules.sh mark" || fail 'module disable failed; late-load not started'
 fi
 if [ "$variant" != ksu ]; then
-    su -c "$DIR/ksud-$variant late-load --allow-shell --package-name $manager_package" || fail 'ksud late-load failed'
+    root_run "$DIR/ksud-$variant late-load --allow-shell --package-name $manager_package" || fail 'ksud late-load failed'
     if [ "$manager_package" != com.rifsxd.ksunext ]; then
         launcher=$(cmd package resolve-activity --brief -a android.intent.action.MAIN \
             -c android.intent.category.LAUNCHER -p "$manager_package" 2>/dev/null |
@@ -230,10 +262,10 @@ if [ "$variant" != ksu ]; then
         esac
     fi
 else
-    su -c "$DIR/ksud-ksu late-load --allow-shell" || fail 'ksud late-load failed'
+    root_run "$DIR/ksud-ksu late-load --allow-shell" || fail 'ksud late-load failed'
 fi
 if [ "$disable_modules" -eq 1 ]; then
-    su -c "sh $DIR/disable_modules.sh verify" || fail 'module disable markers changed'
+    root_run "sh $DIR/disable_modules.sh verify" || fail 'module disable markers changed'
 fi
 has_root || fail 'KernelSU uid 0 was not available'
 need "$(getenforce)" Enforcing 'SELinux after load'

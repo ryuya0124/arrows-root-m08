@@ -32,7 +32,7 @@ public class UserService extends IUserService.Stub {
             "ksud-next", "susfs-guard-original.ko", "disable_modules.sh",
             "kernelsu-next7-original.ko", "ksud-next7", "m08_manager_select"};
     private static final String[] HASHES = {
-            "d739c86896902409940759f8f366a964aebdf4eaa027bf4b77d135c6ad6e982a",
+            "e90f50fea171318cae1c82f3d99aabd493df66527e91d6e8fa08b2c5919641a6",
             "ba1e62c97e5929cd73d84184cec7af88cd45990a28b25cf03ff5774dcc982cdd",
             "2bc5e2b557cbcaf54abfa23fe715a46f0ac80425e2766841b7865fe9636053f7",
             "47bca54a1312e160545e526aad6a76fe0f8e6748cc155cbdcae0344a22d4c10d",
@@ -328,42 +328,38 @@ public class UserService extends IUserService.Stub {
             }
 
             append("Loading KernelSU LKM (one attempt)");
-            Result load = run(150, DIR + "/timer", "capload");
+            Result load = run(150, DIR + "/timer", "capload",
+                    Integer.toString(managerAppId));
             append(load.output);
             require(load.exit == 0 && load.output.contains("report=1 load_ret=0")
                     && load.output.contains("enforce=1"), "capload failed; do not retry automatically");
+            if (!"ksu".equals(variant))
+                require(load.output.contains("MANAGER_APPID=" + managerAppId),
+                        "loaded, but selected Manager app ID was not verified");
             require(fixedKo.delete(), "loaded, but could not remove boot-specific KO");
             oldPatched.delete();
-
             String ksud = DIR + "/ksud-" + variant;
-            if (!"ksu".equals(variant)) {
-                append("Selecting Manager app ID " + managerAppId + " for " + managerPackage);
-                Result selected = run(15, "su", "-c",
-                        DIR + "/m08_manager_select " + managerAppId);
-                append(selected.output);
-                require(selected.exit == 0 && selected.output.contains(
-                        "MANAGER_APPID=" + managerAppId),
-                        "selected Manager app ID was not verified");
-            }
+            append("Selected Manager app ID " + managerAppId + " for " + managerPackage);
+            require(hasKsuRoot(ksud), "KernelSU LKM loaded, but its root shell is unavailable");
             if (enableSusfs) {
                 append("Loading SuSFS Guard LKM");
-                Result guardLoad = run(45, "su", "-c", ksud + " insmod " + guardPatched);
+                Result guardLoad = runRoot(ksud, 45, ksud + " insmod " + guardPatched);
                 append(guardLoad.output);
-                require(guardLoad.exit == 0 && hasSusfsGuard(),
+                require(guardLoad.exit == 0 && hasSusfsGuard(ksud),
                         "SuSFS Guard did not load");
                 require(new File(guardPatched).delete(), "cannot remove boot-specific SuSFS KO");
             }
 
             if (disableModules) {
                 append("Disabling all KernelSU modules before late-load");
-                Result disabled = run(30, "su", "-c", "sh " + DIR + "/disable_modules.sh mark");
+                Result disabled = runRoot(ksud, 30, "sh " + DIR + "/disable_modules.sh mark");
                 require(disabled.exit == 0 && disabled.output.contains("MODULES_DISABLED="),
                         "module disable failed; late-load was not started: " + disabled.output);
                 append(disabled.output);
             }
 
             append("Starting KernelSU userspace");
-            Result late = run(90, "su", "-c", ksud + " late-load --allow-shell"
+            Result late = runRoot(ksud, 90, ksud + " late-load --allow-shell"
                     + (!"ksu".equals(variant) ? " --package-name " + managerPackage : ""));
             append(late.output);
             require(late.exit == 0, "ksud late-load failed");
@@ -381,12 +377,12 @@ public class UserService extends IUserService.Stub {
                 }
             }
             if (disableModules) {
-                Result verify = run(15, "su", "-c", "sh " + DIR + "/disable_modules.sh verify");
+                Result verify = runRoot(ksud, 15, "sh " + DIR + "/disable_modules.sh verify");
                 require(verify.exit == 0 && verify.output.contains("MODULES_DISABLED="),
                         "module disable markers changed during late-load: " + verify.output);
                 append("Verified " + verify.output.trim());
             }
-            require(hasKsuRoot(), "su did not return KernelSU uid 0");
+            require(hasKsuRoot(ksud), "KernelSU root shell did not return uid 0");
             requireValue("SELinux after load", "Enforcing", "getenforce");
             append("SUCCESS: " + managerPackage + " uid 0, SELinux Enforcing"
                     + (enableSusfs ? ", SuSFS Guard loaded" : "") + "; root lasts until reboot");
@@ -400,16 +396,41 @@ public class UserService extends IUserService.Stub {
     private boolean hasKsuRoot() {
         try {
             Result result = run(15, "su", "-c", "id");
+            if (result.exit == 0 && result.output.contains("uid=0(root)")
+                    && result.output.contains("u:r:ksu:s0")) return true;
+        } catch (Exception ignored) { }
+        for (String variant : new String[] {"next7", "next", "ksu"}) {
+            String ksud = DIR + "/ksud-" + variant;
+            if (new File(ksud).exists() && hasKsuRoot(ksud)) return true;
+        }
+        return false;
+    }
+
+    private boolean hasKsuRoot(String ksud) {
+        try {
+            Result result = runRoot(ksud, 15, "id");
             return result.exit == 0 && result.output.contains("uid=0(root)")
                     && result.output.contains("u:r:ksu:s0");
         } catch (Exception e) { return false; }
     }
 
-    private static boolean hasSusfsGuard() {
+    private static boolean hasSusfsGuard(String ksud) {
         try {
             // Guard hides its module directory from shell, including Shizuku's uid 2000.
-            return run(8, "su", "-c", "test -d /sys/module/susfs_guard_lkm").exit == 0;
+            return runRoot(ksud, 8, "test -d /sys/module/susfs_guard_lkm").exit == 0;
         } catch (Exception e) { return false; }
+    }
+
+    private static boolean hasSusfsGuard() {
+        try {
+            if (run(8, "su", "-c", "test -d /sys/module/susfs_guard_lkm").exit == 0)
+                return true;
+        } catch (Exception ignored) { }
+        for (String variant : new String[] {"next7", "next", "ksu"}) {
+            String ksud = DIR + "/ksud-" + variant;
+            if (new File(ksud).exists() && hasSusfsGuard(ksud)) return true;
+        }
+        return false;
     }
 
     private void requireValue(String label, String expected, String... command) throws Exception {
@@ -492,8 +513,26 @@ public class UserService extends IUserService.Stub {
                 "KO copy verification failed");
     }
 
+    private static Result runRoot(String ksud, int seconds, String command) throws Exception {
+        if (!ksud.endsWith("/ksud-next7"))
+            return run(seconds, "su", "-c", command);
+        Result raw = runWithInput(seconds,
+                command + "\nrc=$?\necho __M08_ROOT_RC__=$rc\nexit\n",
+                ksud, "debug", "su");
+        Matcher match = Pattern.compile("__M08_ROOT_RC__=([0-9]+)").matcher(raw.output);
+        int exit = -1;
+        while (match.find()) exit = Integer.parseInt(match.group(1));
+        return new Result(raw.exit == 0 ? exit : raw.exit, raw.output);
+    }
+
     private static Result run(int seconds, String... command) throws Exception {
+        return runWithInput(seconds, null, command);
+    }
+
+    private static Result runWithInput(int seconds, String input, String... command) throws Exception {
         Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        if (input != null) process.getOutputStream().write(input.getBytes(StandardCharsets.UTF_8));
+        process.getOutputStream().close();
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         Thread reader = new Thread(() -> {
             try (InputStream in = process.getInputStream()) {
