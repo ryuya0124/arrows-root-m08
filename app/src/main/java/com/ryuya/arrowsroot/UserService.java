@@ -240,7 +240,8 @@ public class UserService extends IUserService.Stub {
                     append("security patch=" + actualPatch);
                     append("Expected fingerprint=" + FINGERPRINT + ", patch=" + PATCH);
                     append("MODULE_MODE=" + (disableModules ? "disabled" : "normal"));
-                    append("ROOT_VARIANT=" + variant + " SUSFS=" + enableSusfs);
+                    append("ROOT_VARIANT=" + variant + " SUSFS=" + enableSusfs
+                            + " SPOOFED_MANAGER=" + spoofedManager);
                     append("Native kernel checks remain mandatory; incorrect hardware may crash or reboot");
                     state = "WARNING";
                     return;

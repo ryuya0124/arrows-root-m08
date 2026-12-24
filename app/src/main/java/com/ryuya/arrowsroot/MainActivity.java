@@ -38,6 +38,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import rikka.shizuku.Shizuku;
@@ -69,8 +70,10 @@ public class MainActivity extends AppCompatActivity {
     private final AtomicBoolean infoInFlight = new AtomicBoolean(false);
 
     private volatile IUserService service;
+    private Shizuku.UserServiceArgs userServiceArgs;
+    private boolean userServiceBound;
     private boolean binding;
-    private boolean pendingStart;
+    private boolean deviceInfoLoaded;
     private boolean selectedDisableModules;
     private String selectedVariant = "next";
     private boolean selectedSpoofedManager;
@@ -121,6 +124,7 @@ public class MainActivity extends AppCompatActivity {
     };
 
     private final Shizuku.OnBinderReceivedListener binderReceivedListener = () -> {
+        if (isActivityUnavailable()) return;
         try {
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 if (service == null) connect();
@@ -128,69 +132,68 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 setStatus(StatusTone.NEUTRAL, R.string.shizuku_permission_title,
                         R.string.shizuku_permission_message);
+                setRootButtonsEnabled(!rootActive);
             }
         } catch (Exception e) {
             setStatus(StatusTone.ERROR, R.string.shizuku_connect_fail_title, e.getMessage());
+            setRootButtonsEnabled(!rootActive);
         }
     };
 
     private final Shizuku.OnBinderDeadListener binderDeadListener = () -> {
-        service = null;
-        binding = false;
-        lastStatus = "";
-        setStatus(StatusTone.NEUTRAL, R.string.shizuku_disconnected_title,
-                R.string.shizuku_disconnected_message);
+        if (isActivityUnavailable()) return;
+        handleServiceDisconnected();
     };
 
     private final Shizuku.OnRequestPermissionResultListener permissionListener = (code, result) -> {
-        if (code == PERMISSION_REQUEST_CODE && result == PackageManager.PERMISSION_GRANTED) {
+        if (isActivityUnavailable()) return;
+        if (code != PERMISSION_REQUEST_CODE) return;
+        if (result == PackageManager.PERMISSION_GRANTED) {
             if (service == null) connect();
-            else if (pendingStart) startOnService(false);
-        } else if (code == PERMISSION_REQUEST_CODE) {
+            else refreshInfo();
+        } else {
             setStatus(StatusTone.NEUTRAL, R.string.shizuku_permission_title,
                     R.string.shizuku_permission_message);
-            pendingStart = false;
-            setRootButtonsEnabled(true);
+            setRootButtonsEnabled(!rootActive);
         }
     };
 
     private final ServiceConnection connection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
+            if (isActivityUnavailable()) return;
             service = IUserService.Stub.asInterface(binder);
             binding = false;
             setStatus(StatusTone.READY, R.string.ready_title, R.string.ready_message);
             refreshInfo();
             requestPollNow();
-            if (pendingStart) startOnService(false);
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
-            service = null;
-            binding = false;
-            setStatus(StatusTone.NEUTRAL, R.string.shizuku_disconnected_title,
-                    R.string.shizuku_disconnected_message);
+            if (isActivityUnavailable()) return;
+            handleServiceDisconnected();
         }
     };
 
     private final Runnable pollTask = new Runnable() {
         @Override
         public void run() {
-            if (!pollingActive || isActivityUnavailable()) return;
+            if (!pollingActive || isActivityUnavailable() || pollExecutor.isShutdown()) return;
             IUserService current = service;
             if (current != null && pollInFlight.compareAndSet(false, true)) {
-                pollExecutor.execute(() -> {
+                boolean submitted = submitTask(pollExecutor, () -> {
                     try {
                         String status = current.status();
-                        postIfAlive(() -> renderStatus(status));
+                        postIfAlive(current, () -> renderStatus(status));
                     } catch (Exception e) {
-                        postIfAlive(() -> setStatus(StatusTone.ERROR,
+                        postIfAlive(current, () -> setStatus(StatusTone.ERROR,
                                 R.string.status_unavailable_title, e.getMessage()));
                     } finally {
                         pollInFlight.set(false);
                     }
                 });
+                if (!submitted) pollInFlight.set(false);
             }
             long delay = lastStatus.startsWith("STATE=RUNNING")
                     ? POLL_INTERVAL_ACTIVE_MS
@@ -243,6 +246,15 @@ public class MainActivity extends AppCompatActivity {
         Shizuku.removeRequestPermissionResultListener(permissionListener);
         Shizuku.removeBinderReceivedListener(binderReceivedListener);
         Shizuku.removeBinderDeadListener(binderDeadListener);
+        if (userServiceBound && userServiceArgs != null) {
+            userServiceBound = false;
+            try {
+                // 画面の再生成後もサービスの状態を保持し、この画面の接続だけを解除する。
+                Shizuku.unbindUserService(userServiceArgs, connection, false);
+            } catch (Exception ignored) { }
+        }
+        service = null;
+        binding = false;
         pollExecutor.shutdownNow();
         actionExecutor.shutdownNow();
         super.onDestroy();
@@ -370,63 +382,117 @@ public class MainActivity extends AppCompatActivity {
 
     /** root 起動ボタン押下時の Shizuku 状態・権限確認と処理開始を行う。 */
     private void onRootClick(boolean disableModules) {
-        selectedDisableModules = disableModules;
-        int selected = variantGroup.getCheckedRadioButtonId();
-        selectedVariant = selected == R.id.next7Choice || selected == R.id.next7SpoofedChoice
-                ? "next7" : selected == R.id.nextChoice || selected == R.id.nextSpoofedChoice
-                ? "next" : "ksu";
-        selectedSpoofedManager = selected == R.id.nextSpoofedChoice
-                || selected == R.id.next7SpoofedChoice;
-        selectedSusfs = susfsSwitch.isChecked();
-        pendingStart = true;
-        setRootButtonsEnabled(false);
         try {
             if (!Shizuku.pingBinder()) {
                 setStatus(StatusTone.NEUTRAL, R.string.shizuku_start_title,
                         R.string.shizuku_start_message);
                 logText.setText(R.string.shizuku_start_log);
-                pendingStart = false;
-                setRootButtonsEnabled(true);
+                setRootButtonsEnabled(!rootActive);
                 return;
             }
             if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                setRootButtonsEnabled(false);
                 setStatus(StatusTone.PROGRESS, R.string.shizuku_permission_wait_title,
                         R.string.shizuku_permission_wait_message);
                 Shizuku.requestPermission(PERMISSION_REQUEST_CODE);
                 return;
             }
-            if (service == null) connect();
-            else startOnService(false);
+            if (service == null) {
+                setRootButtonsEnabled(false);
+                connect();
+                return;
+            }
         } catch (Exception e) {
-            pendingStart = false;
-            setRootButtonsEnabled(true);
+            setRootButtonsEnabled(!rootActive);
             setStatus(StatusTone.ERROR, R.string.shizuku_connect_fail_title, e.getMessage());
+            return;
         }
+
+        // 端末情報が未取得なら、情報を更新して次の操作を待つ。
+        if (!deviceInfoLoaded) {
+            setStatus(StatusTone.READY, R.string.ready_title, R.string.ready_message);
+            refreshInfo();
+            setRootButtonsEnabled(!rootActive);
+            return;
+        }
+        int selected = variantGroup.getCheckedRadioButtonId();
+        if (!hasCompatibleManager || !isVisibleChoice(selected)) {
+            setRootButtonsEnabled(!rootActive);
+            return;
+        }
+
+        final String variant;
+        final boolean spoofed;
+        if (selected == R.id.next7Choice) {
+            variant = "next7";
+            spoofed = false;
+        } else if (selected == R.id.next7SpoofedChoice) {
+            variant = "next7";
+            spoofed = true;
+        } else if (selected == R.id.nextChoice) {
+            variant = "next";
+            spoofed = false;
+        } else if (selected == R.id.nextSpoofedChoice) {
+            variant = "next";
+            spoofed = true;
+        } else if (selected == R.id.ksuChoice) {
+            variant = "ksu";
+            spoofed = false;
+        } else {
+            setRootButtonsEnabled(!rootActive);
+            return;
+        }
+        selectedDisableModules = disableModules;
+        selectedVariant = variant;
+        selectedSpoofedManager = spoofed;
+        selectedSusfs = susfsSwitch.isChecked();
+        startOnService(false);
+    }
+
+    private boolean isVisibleChoice(int choiceId) {
+        if (choiceId == View.NO_ID) return false;
+        View choice = variantGroup.findViewById(choiceId);
+        return choice != null && choice.getVisibility() == View.VISIBLE;
     }
 
     /** Shizuku UserService へバインドする。 */
     private void connect() {
-        if (binding || service != null) return;
+        if (isActivityUnavailable() || binding || service != null) return;
         binding = true;
         try {
-            Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(
-                    new ComponentName(getPackageName(), UserService.class.getName()))
-                    .daemon(false).processNameSuffix("m08").debuggable(false).version(4);
-            Shizuku.bindUserService(args, connection);
+            if (userServiceArgs == null) {
+                userServiceArgs = new Shizuku.UserServiceArgs(
+                        new ComponentName(getPackageName(), UserService.class.getName()))
+                        .daemon(false).processNameSuffix("m08").debuggable(false).version(4);
+            }
+            Shizuku.bindUserService(userServiceArgs, connection);
+            userServiceBound = true;
             setStatus(StatusTone.PROGRESS, R.string.shizuku_connecting_title,
                     R.string.shizuku_connecting_message);
         } catch (Exception e) {
             binding = false;
-            pendingStart = false;
-            setRootButtonsEnabled(true);
+            setRootButtonsEnabled(!rootActive);
             setStatus(StatusTone.ERROR, R.string.connection_failed_title, e.getMessage());
         }
     }
 
+    /** 切断前の端末情報を無効にし、再接続できる表示へ戻す。 */
+    private void handleServiceDisconnected() {
+        service = null;
+        binding = false;
+        deviceInfoLoaded = false;
+        hasCompatibleManager = false;
+        lastStatus = "";
+        setStatus(StatusTone.NEUTRAL, R.string.shizuku_disconnected_title,
+                R.string.shizuku_disconnected_message);
+        showWarningActions(false);
+        setRootButtonsEnabled(!rootActive);
+    }
+
     /** UserService 上で root 起動パイプラインを開始する。 */
     private void startOnService(boolean ignoreDeviceWarning) {
+        if (isActivityUnavailable() || actionExecutor.isShutdown()) return;
         IUserService current = service;
-        pendingStart = false;
         if (current == null) {
             setRootButtonsEnabled(!rootActive);
             continueButton.setEnabled(true);
@@ -441,11 +507,11 @@ public class MainActivity extends AppCompatActivity {
         final String variant = selectedVariant;
         final boolean enableSusfs = selectedSusfs;
         final boolean spoofedManager = selectedSpoofedManager;
-        actionExecutor.execute(() -> {
+        boolean submitted = submitTask(actionExecutor, () -> {
             try {
                 String response = current.start(apkPath, disableModules, ignoreDeviceWarning,
                         variant, enableSusfs, spoofedManager);
-                postIfAlive(() -> {
+                postIfAlive(current, () -> {
                     if ("started".equals(response)) {
                         setStatus(StatusTone.PROGRESS, R.string.running_title,
                                 R.string.running_slide_message);
@@ -458,32 +524,37 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
             } catch (Exception e) {
-                postIfAlive(() -> {
+                postIfAlive(current, () -> {
                     setStatus(StatusTone.ERROR, R.string.start_failed_title, e.getMessage());
                     setRootButtonsEnabled(!rootActive);
                     continueButton.setEnabled(true);
                 });
             }
         });
+        if (!submitted && !isActivityUnavailable()) {
+            setRootButtonsEnabled(!rootActive);
+            continueButton.setEnabled(true);
+        }
     }
 
     /** 端末不一致の警告状態を取りやめ、待機状態へ戻す。 */
     private void cancelWarning() {
+        if (isActivityUnavailable() || actionExecutor.isShutdown()) return;
         IUserService current = service;
         if (current == null) {
             setStatus(StatusTone.NEUTRAL, R.string.shizuku_disconnected_title,
                     R.string.shizuku_disconnected_message);
             return;
         }
-        actionExecutor.execute(() -> {
+        submitTask(actionExecutor, () -> {
             try {
                 current.cancelWarning();
-                postIfAlive(() -> {
+                postIfAlive(current, () -> {
                     renderStatus("STATE=IDLE\n");
                     refreshInfo();
                 });
             } catch (Exception e) {
-                postIfAlive(() -> setStatus(StatusTone.ERROR,
+                postIfAlive(current, () -> setStatus(StatusTone.ERROR,
                         R.string.warning_cancel_failed_title, e.getMessage()));
             }
         });
@@ -506,6 +577,7 @@ public class MainActivity extends AppCompatActivity {
             selectedVariant = status.contains("ROOT_VARIANT=next7") ? "next7"
                     : status.contains("ROOT_VARIANT=next") ? "next" : "ksu";
             selectedSusfs = status.contains("SUSFS=true");
+            selectedSpoofedManager = status.contains("SPOOFED_MANAGER=true");
             setStatus(StatusTone.WARNING, R.string.device_mismatch_title,
                     R.string.device_mismatch_message);
             setRootButtonsEnabled(false);
@@ -528,23 +600,37 @@ public class MainActivity extends AppCompatActivity {
 
     /** UserService から端末環境情報を取得し、カードと root 状態を更新する。 */
     private void refreshInfo() {
+        if (isActivityUnavailable() || pollExecutor.isShutdown()) return;
         IUserService current = service;
         if (current == null || !infoInFlight.compareAndSet(false, true)) return;
-        pollExecutor.execute(() -> {
+        boolean submitted = submitTask(pollExecutor, () -> {
             try {
                 String info = current.info();
-                postIfAlive(() -> {
-                    if (service == current) applyDeviceInfo(info);
-                });
+                postIfAlive(current, () -> applyDeviceInfo(info));
             } catch (Exception ignored) {
+                postIfAlive(current, () -> {
+                    if (!deviceInfoLoaded && isStatusIdle()) {
+                        setRootButtonsEnabled(!rootActive);
+                    }
+                });
             } finally {
                 infoInFlight.set(false);
             }
         });
+        if (!submitted) infoInFlight.set(false);
+    }
+
+    private boolean isStatusIdle() {
+        return lastStatus.isEmpty() || lastStatus.startsWith("STATE=IDLE");
     }
 
     /** 取得した端末情報を構造化レイアウトとバッジに反映する。 */
     private void applyDeviceInfo(String info) {
+        if (info == null || info.startsWith("info error:")
+                || "?".equals(extractValue(info, "uid"))) {
+            if (!rootActive && isStatusIdle()) setRootButtonsEnabled(true);
+            return;
+        }
         if (deviceInfoGroup.getVisibility() != View.VISIBLE) {
             TransitionManager.beginDelayedTransition(contentContainer);
             devicePlaceholder.setVisibility(View.GONE);
@@ -572,6 +658,7 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.ksuChoice).setVisibility(ksuReady ? View.VISIBLE : View.GONE);
         hasCompatibleManager = standard5Ready || spoofed5Ready || standard7Ready
                 || spoofed7Ready || ksuReady;
+        deviceInfoLoaded = true;
         managerEmptyView.setVisibility(hasCompatibleManager ? View.GONE : View.VISIBLE);
         if (!hasCompatibleManager) managerEmptyView.setText(R.string.manager_list_empty);
         String standardSummary = "33355".equals(standardCode)
@@ -593,13 +680,11 @@ public class MainActivity extends AppCompatActivity {
                 : "next_spoofed".equals(activeManager) ? R.id.nextSpoofedChoice
                 : "next7".equals(activeManager) ? R.id.next7Choice
                 : "next".equals(activeManager) ? R.id.nextChoice : View.NO_ID;
-        if ("active".equals(root) && activeChoice != View.NO_ID
-                && findViewById(activeChoice).getVisibility() == View.VISIBLE) {
+        if ("active".equals(root) && isVisibleChoice(activeChoice)) {
             managerChoiceInitialized = true;
             variantGroup.check(activeChoice);
         } else if (!managerChoiceInitialized
-                || variantGroup.getCheckedRadioButtonId() == View.NO_ID
-                || findViewById(variantGroup.getCheckedRadioButtonId()).getVisibility() != View.VISIBLE) {
+                || !isVisibleChoice(variantGroup.getCheckedRadioButtonId())) {
             managerChoiceInitialized = true;
             if (standard7Ready)
                 variantGroup.check(R.id.next7Choice);
@@ -617,7 +702,7 @@ public class MainActivity extends AppCompatActivity {
 
         if ("active".equals(root)) {
             rootActive = true;
-            if (!lastStatus.startsWith("STATE=SUCCESS")) {
+            if (isStatusIdle()) {
                 setStatus(StatusTone.SUCCESS, R.string.ksu_active_title,
                         R.string.ksu_existing_message);
             }
@@ -626,10 +711,12 @@ public class MainActivity extends AppCompatActivity {
         } else if ("absent".equals(root)) {
             rootActive = false;
             updateRootButtonActiveState(false);
-            if (lastStatus.startsWith("STATE=IDLE")) {
+            if (isStatusIdle()) {
                 setStatus(StatusTone.READY, R.string.ready_title, R.string.ready_message);
                 setRootButtonsEnabled(true);
             }
+        } else if (!rootActive && isStatusIdle()) {
+            setRootButtonsEnabled(true);
         }
     }
 
@@ -780,10 +867,10 @@ public class MainActivity extends AppCompatActivity {
         mainHandler.post(pollTask);
     }
 
-    /** Activity が有効な場合のみメインスレッド上で処理を実行する。 */
-    private void postIfAlive(Runnable task) {
+    /** 画面と処理開始時の接続がともに有効な場合だけ、結果を画面へ反映する。 */
+    private void postIfAlive(IUserService current, Runnable task) {
         mainHandler.post(() -> {
-            if (!isActivityUnavailable()) task.run();
+            if (!isActivityUnavailable() && service == current) task.run();
         });
     }
 
@@ -851,13 +938,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setRootButtonsEnabled(boolean enabled) {
-        rootButton.setEnabled(enabled && hasCompatibleManager);
-        safeRootButton.setEnabled(enabled && hasCompatibleManager);
+        boolean canClickRoot = enabled && (!deviceInfoLoaded || hasCompatibleManager);
+        rootButton.setEnabled(canClickRoot);
+        safeRootButton.setEnabled(canClickRoot);
         variantGroup.setEnabled(enabled);
         for (int i = 0; i < variantGroup.getChildCount(); i++)
             variantGroup.getChildAt(i).setEnabled(enabled
                     && variantGroup.getChildAt(i).getVisibility() == View.VISIBLE);
         susfsSwitch.setEnabled(enabled);
+    }
+
+    /** 画面の破棄とタスクの登録が重なった場合も、登録できなければ false を返す。 */
+    private boolean submitTask(ExecutorService executor, Runnable task) {
+        if (isActivityUnavailable() || executor.isShutdown()) return false;
+        try {
+            executor.execute(task);
+            return true;
+        } catch (RejectedExecutionException ignored) {
+            return false;
+        }
     }
 
     private static ExecutorService createSingleExecutor(String threadName) {
