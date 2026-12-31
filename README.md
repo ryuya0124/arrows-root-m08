@@ -37,3 +37,9 @@ rootマネージャーの選択欄にはインストール済みの対応版だ�
 PCのADB shellから同梱ツールを使用できます。ソース入りZIPを展開し、[ADB手順](docs/ADB.md)に従ってください。`manager --next`と`manager --next7`で各版のManager検出だけを確認でき、`check`で端末条件も事前確認できます。起動する場合だけ`run`を実行します。
 
 開発・ビルド・技術的な制約は[開発者向け文書](docs/DEVELOPMENT.md)にあります。画面はMaterial 3と日本語・英語に対応しています。
+
+## 開発を応援する
+
+このプロジェクトが役に立ったら、[GitHub Sponsors](https://github.com/sponsors/ryuya0124) で開発を応援していただけるとうれしいです。
+
+[![開発を応援する](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

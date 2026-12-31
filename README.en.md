@@ -37,3 +37,9 @@ Disabling all modules creates a `disable` file in each module. They remain disab
 Use the bundled tools from a PC's ADB shell. Extract the source bundle ZIP and follow the [ADB guide](docs/ADB.en.md). `manager --next` and `manager --next7` check Manager detection, including official spoofed builds, without starting root. Run `check` for the device preflight; only `run` starts a root attempt.
 
 See the [developer documentation](docs/DEVELOPMENT.md) for build details and technical limitations. The app uses Material 3 and supports Japanese and English.
+
+## Support development
+
+If this project helps you, consider supporting my work on [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Support development](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)
