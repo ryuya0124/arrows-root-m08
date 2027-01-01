@@ -11,7 +11,12 @@
     <string name="device_placeholder">Shizuku に接続すると端末情報を表示します。</string>
     <string name="label_ksu_manager">KernelSU Manager</string>
     <string name="label_next_manager">KernelSU Next Manager</string>
-    <string name="label_susfs">SuSFS Guard LKM</string>
+    <string name="label_susfs">SuSFS LKM</string>
+    <string name="susfs_external_title">SuSFS 2.4.0は別モジュール</string>
+    <string name="susfs_external_message">一時root中に公式LKMのZIPをKernelSU Managerでインストールし、ソフトリブートで適用します。通常再起動後も一時rootとソフトリブートが必要です。</string>
+    <string name="susfs_release_button">公式SuSFS 2.4.0-r9を開く</string>
+    <string name="link_open_failed_title">リンクを開けません</string>
+    <string name="link_open_failed_message">ブラウザを確認してください。</string>
     <string name="manager_mismatch">インストール済み（%1$s とは異なるバージョン）</string>
     <string name="manager_not_installed">%1$s Manager %2$s をインストールしてください。</string>
     <string name="manager_wrong_version">%1$s Manager %2$s が必要です。現在: %3$s (%4$d)</string>
@@ -19,7 +24,7 @@
     <string name="manager_spoofed">%1$s・spoofed版</string>
     <string name="spoofed_choice_suffix">（spoofed版）</string>
     <string name="manager_summary">通常版：%1$s\nspoofed版：%2$s</string>
-    <string name="manager_summary_uapi">UAPI %1$d（%2$d）</string>
+    <string name="manager_summary_uapi">UAPI %1$d（%2$s）</string>
     <string name="manager_summary_other">対応外の版（%1$s）</string>
     <string name="manager_summary_both">UAPI 5・7</string>
     <string name="not_detected">未検出</string>
@@ -46,9 +51,10 @@
     <string name="choice_ksu_detail">KernelSU\nv3.3.2 (32767)</string>
     <string name="choice_next5_detail">KernelSU Next · UAPI 5\n通常版 · v3.4.2 (33355)</string>
     <string name="choice_next5_spoofed_detail">KernelSU Next · UAPI 5\nspoofed版 · v3.4.2 (33355)</string>
-    <string name="choice_next7_detail">KernelSU Next · UAPI 7\n通常版 · v3.4.2-409-g8d5f83e6 (33764)</string>
-    <string name="choice_next7_spoofed_detail">KernelSU Next · UAPI 7\nspoofed版 · v3.4.2-409-g8d5f83e6 (33764)</string>
-    <string name="load_susfs">SuSFS Guardをロード</string>
+    <string name="choice_next7_detail">KernelSU Next · UAPI 7\n通常版 · v3.5.0以上</string>
+    <string name="choice_next7_spoofed_detail">KernelSU Next · UAPI 7\nspoofed版 · v3.5.0以上</string>
+    <string name="choice_next7_installed_detail">KernelSU Next · UAPI 7\n通常版 · %1$s</string>
+    <string name="choice_next7_spoofed_installed_detail">KernelSU Next · UAPI 7\nspoofed版 · %1$s</string>
     <string name="start_without_modules">全モジュール無効でroot起動</string>
     <string name="ignore_warning">警告を無視して続行</string>
     <string name="cancel_warning">実行を取りやめる</string>

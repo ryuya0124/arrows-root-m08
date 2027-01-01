@@ -10,7 +10,7 @@ import java.security.NoSuchAlgorithmException;
 
 /** Shizuku shell UID から、実際にインストールされた Manager を探す。 */
 final class ManagerDiscovery {
-    // KernelSU-Next v3.4.2 の公式通常版と spoofed 版に共通する署名証明書。
+    // KernelSU-Next v3.4.2/v3.5.0 の公式通常版と spoofed 版に共通する署名証明書。
     private static final String NEXT_CERT_SHA256 =
             "79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7";
 
@@ -43,9 +43,12 @@ final class ManagerDiscovery {
     static Result findStandard(PackageManager pm, ManagerInfo manager) {
         try {
             PackageInfo standard = pm.getPackageInfo(manager.packageName,
-                    PackageManager.PackageInfoFlags.of(0));
+                    PackageManager.PackageInfoFlags.of(manager == ManagerInfo.KSU
+                            ? 0 : PackageManager.GET_SIGNING_CERTIFICATES));
             return new Result(standard,
-                    manager.matches(standard.versionName, standard.getLongVersionCode()));
+                    manager.matches(standard.versionName, standard.getLongVersionCode())
+                            && (manager == ManagerInfo.KSU
+                            || hasOfficialNextSigner(standard.signingInfo)));
         } catch (PackageManager.NameNotFoundException ignored) {
             return new Result();
         }

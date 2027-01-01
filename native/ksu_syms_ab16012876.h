@@ -1,7 +1,9 @@
 /* Pre-resolved kernel symbols for GKI build ab16012876
  * Kernel: 6.1.157-android14-11-g14047afecd8b-ab16012876
  * Verified against stock M08 Image-6.1.157-ab16012876 kallsyms (102631 symbols)
- * Covers union of KernelSU v3.3.2 (243), KernelSU Next UAPI 5 and 7, and SuSFS Guard LKM v2.3.0 (97)
+ * Covers union of KernelSU v3.3.2, KernelSU Next UAPI 5/7 (through v3.5.0),
+ * and the bundled SuSFS Guard LKM. Additional addresses were recovered from
+ * the same stock Image-6.1.157-ab16012876 embedded kallsyms table.
  * KASLR slide must be added at runtime: real_addr = static_addr + g_slide
  */
 
@@ -291,6 +293,25 @@ static const struct preresolved_sym ksu_preresolved[] = {
     { "vfree", 0xffffffc00832d72cUL },
     { "vmalloc", 0xffffffc00832e530UL },
     { "vsnprintf", 0xffffffc008ff4a1cUL },
+    { "__get_free_pages", 0xffffffc0083390d8UL },
+    { "__msecs_to_jiffies", 0xffffffc0081814c0UL },
+    { "__tracepoint_sys_exit", 0xffffffc00a1b1da0UL },
+    { "cpus_read_lock", 0xffffffc0080ae6c4UL },
+    { "cpus_read_unlock", 0xffffffc0080ae8b0UL },
+    { "crc32_le", 0xffffffc0086d0160UL },
+    { "current_umask", 0xffffffc0083ed84cUL },
+    { "dput", 0xffffffc0083bf13cUL },
+    { "free_pages", 0xffffffc008339178UL },
+    { "inode_permission", 0xffffffc0083abe9cUL },
+    { "is_vmalloc_addr", 0xffffffc00832aedcUL },
+    { "jiffies", 0xffffffc00a0079c0UL },
+    { "mem_section", 0xffffffc00a23e480UL },
+    { "mnt_drop_write", 0xffffffc0083cc9b4UL },
+    { "mnt_want_write", 0xffffffc0083cc5e8UL },
+    { "security_sid_to_context", 0xffffffc008622418UL },
+    { "seq_putc", 0xffffffc0083d64c0UL },
+    { "simple_read_from_buffer", 0xffffffc0083db22cUL },
+    { "sprint_symbol", 0xffffffc0081a7c44UL },
 };
 
 #define KSU_PRERESOLVED_COUNT ((int)(sizeof(ksu_preresolved) / sizeof(ksu_preresolved[0])))

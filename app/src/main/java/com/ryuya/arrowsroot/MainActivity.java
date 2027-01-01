@@ -4,11 +4,13 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -34,7 +36,6 @@ import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
-import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -79,7 +80,6 @@ public class MainActivity extends AppCompatActivity {
     private boolean selectedSpoofedManager;
     private boolean managerChoiceInitialized;
     private boolean hasCompatibleManager;
-    private boolean selectedSusfs = true;
     private boolean rootActive;
     private boolean pollingActive;
     private String lastStatus = "";
@@ -115,7 +115,7 @@ public class MainActivity extends AppCompatActivity {
     private MaterialButton cancelWarningButton;
     private RadioGroup variantGroup;
     private TextView managerEmptyView;
-    private MaterialSwitch susfsSwitch;
+    private MaterialButton susfsReleaseButton;
 
     private final Runnable resetCopyButtonTask = () -> {
         if (isActivityUnavailable()) return;
@@ -292,7 +292,7 @@ public class MainActivity extends AppCompatActivity {
         cancelWarningButton = findViewById(R.id.cancelWarningButton);
         variantGroup = findViewById(R.id.variantGroup);
         managerEmptyView = findViewById(R.id.managerEmptyView);
-        susfsSwitch = findViewById(R.id.susfsSwitch);
+        susfsReleaseButton = findViewById(R.id.susfsReleaseButton);
     }
 
     /** システムバーとカットアウトに合わせて上下左右のパディングを適用する。 */
@@ -365,6 +365,17 @@ public class MainActivity extends AppCompatActivity {
                 .show());
         cancelWarningButton.setOnClickListener(v -> cancelWarning());
         copyButton.setOnClickListener(v -> copyLogToClipboard(v));
+        susfsReleaseButton.setOnClickListener(v -> openProject(
+                "https://github.com/inforcqb/susfs4ksu-for-lkm/releases/tag/v2.4.0-r9"));
+    }
+
+    private void openProject(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException ignored) {
+            setStatus(StatusTone.WARNING, R.string.link_open_failed_title,
+                    R.string.link_open_failed_message);
+        }
     }
 
     /** 実行ログをクリップボードへコピーし、一時的な確認表示を行う。 */
@@ -445,7 +456,6 @@ public class MainActivity extends AppCompatActivity {
         selectedDisableModules = disableModules;
         selectedVariant = variant;
         selectedSpoofedManager = spoofed;
-        selectedSusfs = susfsSwitch.isChecked();
         startOnService(false);
     }
 
@@ -463,7 +473,7 @@ public class MainActivity extends AppCompatActivity {
             if (userServiceArgs == null) {
                 userServiceArgs = new Shizuku.UserServiceArgs(
                         new ComponentName(getPackageName(), UserService.class.getName()))
-                        .daemon(false).processNameSuffix("m08").debuggable(false).version(4);
+                        .daemon(false).processNameSuffix("m08").debuggable(false).version(5);
             }
             Shizuku.bindUserService(userServiceArgs, connection);
             userServiceBound = true;
@@ -505,12 +515,11 @@ public class MainActivity extends AppCompatActivity {
         final String apkPath = getPackageCodePath();
         final boolean disableModules = selectedDisableModules;
         final String variant = selectedVariant;
-        final boolean enableSusfs = selectedSusfs;
         final boolean spoofedManager = selectedSpoofedManager;
         boolean submitted = submitTask(actionExecutor, () -> {
             try {
                 String response = current.start(apkPath, disableModules, ignoreDeviceWarning,
-                        variant, enableSusfs, spoofedManager);
+                        variant, spoofedManager);
                 postIfAlive(current, () -> {
                     if ("started".equals(response)) {
                         setStatus(StatusTone.PROGRESS, R.string.running_title,
@@ -576,7 +585,6 @@ public class MainActivity extends AppCompatActivity {
             selectedDisableModules = status.contains("MODULE_MODE=disabled");
             selectedVariant = status.contains("ROOT_VARIANT=next7") ? "next7"
                     : status.contains("ROOT_VARIANT=next") ? "next" : "ksu";
-            selectedSusfs = status.contains("SUSFS=true");
             selectedSpoofedManager = status.contains("SPOOFED_MANAGER=true");
             setStatus(StatusTone.WARNING, R.string.device_mismatch_title,
                     R.string.device_mismatch_message);
@@ -649,7 +657,7 @@ public class MainActivity extends AppCompatActivity {
         boolean spoofed5Ready = managerReady(next5Spoofed, ManagerInfo.NEXT);
         boolean spoofed7Ready = managerReady(next7Spoofed, ManagerInfo.NEXT7);
         boolean standard5Ready = ManagerInfo.NEXT.displayVersion().equals(next5);
-        boolean standard7Ready = ManagerInfo.NEXT7.displayVersion().equals(next7);
+        boolean standard7Ready = next7.startsWith("ready:");
         boolean ksuReady = managerReady(extractValue(info, "ksu_manager"), ManagerInfo.KSU);
         findViewById(R.id.nextChoice).setVisibility(standard5Ready ? View.VISIBLE : View.GONE);
         findViewById(R.id.nextSpoofedChoice).setVisibility(spoofed5Ready ? View.VISIBLE : View.GONE);
@@ -661,16 +669,23 @@ public class MainActivity extends AppCompatActivity {
         deviceInfoLoaded = true;
         managerEmptyView.setVisibility(hasCompatibleManager ? View.GONE : View.VISIBLE);
         if (!hasCompatibleManager) managerEmptyView.setText(R.string.manager_list_empty);
-        String standardSummary = "33355".equals(standardCode)
-                ? getString(R.string.manager_summary_uapi, 5, 33355)
-                : "33764".equals(standardCode)
-                ? getString(R.string.manager_summary_uapi, 7, 33764)
+        if (standard7Ready) ((TextView) findViewById(R.id.next7Choice)).setText(
+                getString(R.string.choice_next7_installed_detail, next7.substring(6)));
+        if (spoofed7Ready) ((TextView) findViewById(R.id.next7SpoofedChoice)).setText(
+                getString(R.string.choice_next7_spoofed_installed_detail,
+                        next7Spoofed.substring("spoofed:".length())));
+        String standardSummary = standard5Ready
+                ? getString(R.string.manager_summary_uapi, 5, "33355")
+                : standard7Ready
+                ? getString(R.string.manager_summary_uapi, 7, standardCode)
                 : "absent".equals(standardCode) ? getString(R.string.not_detected)
                 : getString(R.string.manager_summary_other, standardCode);
         String spoofedSummary = spoofed5Ready && spoofed7Ready
-                ? getString(R.string.manager_summary_both)
-                : spoofed7Ready ? getString(R.string.manager_summary_uapi, 7, 33764)
-                : spoofed5Ready ? getString(R.string.manager_summary_uapi, 5, 33355)
+                ? getString(R.string.manager_summary_uapi, 5, "33355") + ", "
+                + getString(R.string.manager_summary_uapi, 7, codeFromStatus(next7Spoofed))
+                : spoofed7Ready ? getString(R.string.manager_summary_uapi, 7,
+                        codeFromStatus(next7Spoofed))
+                : spoofed5Ready ? getString(R.string.manager_summary_uapi, 5, "33355")
                 : getString(R.string.not_detected);
         nextManagerValue.setText(getString(R.string.manager_summary,
                 standardSummary, spoofedSummary));
@@ -721,6 +736,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String managerLabel(String status, ManagerInfo manager) {
+        if (manager == ManagerInfo.NEXT7 && status.startsWith("ready:"))
+            return status.substring("ready:".length());
+        if (manager == ManagerInfo.NEXT7 && status.startsWith("spoofed:"))
+            return getString(R.string.manager_spoofed, status.substring("spoofed:".length()));
         if (manager.displayVersion().equals(status)) return status;
         if (manager != ManagerInfo.KSU
                 && ("spoofed:" + manager.displayVersion()).equals(status)) {
@@ -733,8 +752,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static boolean managerReady(String status, ManagerInfo manager) {
+        if (manager == ManagerInfo.NEXT7) return status.startsWith("ready:")
+                || status.startsWith("spoofed:");
         return manager.displayVersion().equals(status)
                 || ("spoofed:" + manager.displayVersion()).equals(status);
+    }
+
+    private static String codeFromStatus(String status) {
+        int start = status.lastIndexOf('(');
+        int end = status.lastIndexOf(')');
+        return start >= 0 && end > start ? status.substring(start + 1, end) : "?";
     }
 
     /** KernelSU root 状態バッジの表示文言と配色を更新する。 */
@@ -945,7 +972,6 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < variantGroup.getChildCount(); i++)
             variantGroup.getChildAt(i).setEnabled(enabled
                     && variantGroup.getChildAt(i).getVisibility() == View.VISIBLE);
-        susfsSwitch.setEnabled(enabled);
     }
 
     /** 画面の破棄とタスクの登録が重なった場合も、登録できなければ false を返す。 */

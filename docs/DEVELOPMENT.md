@@ -6,31 +6,31 @@
 
 対象はFCNT M08の`6.1.157-android14-11-g14047afecd8b-ab16012876`、Android 16、2026-11-01セキュリティパッチ。BLU、bootイメージ、パーティションは変更しない。Shizuku UserServiceまたはADB shellのuid 2000から一時的なroot取得を試行する。既存rootが検出された場合はロードせず状態だけを返す。
 
-起動する実装はKernelSU v3.3.2、KernelSU Next v3.4.2のUAPI 5版とUAPI 7版から選ぶ。前者には`me.weishu.kernelsu` v3.3.2（32767）、Next UAPI 5には標準版`com.rifsxd.ksunext`または公式spoofed版（33355）、Next UAPI 7には公式CI版またはそのspoofed版（33764）を要求する。spoofed版のパッケージ名はビルド時にランダム化されるため、Shizuku shell UIDのPackageManagerからインストール済みパッケージを列挙し、公式署名証明書のSHA-256 `79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7`を照合する。再署名APKは受け付けない。画面で選んだ通常版またはspoofed版の実パッケージを使用する。選択は対応するKO、`ksud`、Nextの`late-load --package-name`に反映し、LKMロード後は`m08_manager_select`で選択先のapp IDをカーネルへ設定して読み戻す。SuSFS Guard LKM v2.3.0-gkiは任意で選択する。公式KernelSU ManagerにはSuSFS専用UIがなく、アプリ内のスイッチはGuardのロードだけを制御する。
+起動する実装はKernelSU v3.3.2、KernelSU Next v3.4.2のUAPI 5版とv3.5.0のUAPI 7ドライバーから選ぶ。前者には`me.weishu.kernelsu` v3.3.2（32767）、Next UAPI 5には標準版`com.rifsxd.ksunext`または公式spoofed版（33355）、Next UAPI 7には公式署名のv3.5.0以上・版コード33808以上の通常版またはspoofed版を要求する。spoofed版のパッケージ名はビルド時にランダム化されるため、Shizuku shell UIDのPackageManagerからインストール済みパッケージを列挙し、公式署名証明書のSHA-256 `79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7`を照合する。再署名APKは受け付けない。画面で選んだ通常版またはspoofed版の実パッケージを使用する。選択は対応するKO、`ksud`、Nextの`late-load --package-name`に反映し、LKMロード後は`m08_manager_select`で選択先のapp IDをカーネルへ設定して読み戻す。SuSFS KOは同梱せず、公式v2.4.0モジュールへ案内する。
 
 ## 起動経路
 
 1. アプリはShizuku UserService接続後にPackageManagerで選択したManagerのインストール・署名・`versionName`・`longVersionCode`を確認する。起動前とパイプライン内の両方で検査し、検出した実パッケージ名をNextの`ksud late-load --package-name`へ渡す。UserServiceもuid、カーネル、bootloaderロック、SELinux、fingerprint、セキュリティパッチ、アセットのSHA-256を再検査する。fingerprintとパッチだけは警告後に明示的に続行できる。
 2. boot IDごとに1回の試行記録を作り、`timer leak`でKASLR slideを測る。
-3. `m08_ko_patch`で選択した公式KOをM08のvermagicと現在のslideに合わせる。`track_throne`の`init_cred`参照と`setenforce`呼び出しを修正し、KernelSUは244、Nextは229シンボルを解決する。
+3. `m08_ko_patch`で選択した公式KOをM08のvermagicと現在のslideに合わせる。`track_throne`の`init_cred`参照と`setenforce`呼び出しを修正し、KernelSUは244、Next UAPI 5は229、Next UAPI 7は250シンボルを解決する。
 4. `timer checkko`で絶対アドレスを照合し、`timer capload`でKOをロードする。ロード用の起動固有KOは削除する。Nextを選んだ場合は選択したManagerのapp IDをカーネルへ設定・検証する。
-5. SuSFSを選択した場合はGuardを同様にパッチし、97シンボルを解決して`timer checkko`で確認した後、選択した`ksud insmod`でロードする。Guardはshellから自分の`/sys/module`を隠すため、`su -c test -d /sys/module/susfs_guard_lkm`で確認して起動固有KOを削除する。
-6. 全モジュール無効起動の場合は`disable_modules.sh mark`を実行する。次に選択した`ksud late-load --allow-shell`を実行する。Next v3.4.2の`ksud`はManager再起動時のActivityクラス名を標準版に固定しているため、spoofed版ではランチャーIntentで起動し直す。必要に応じて無効化の印を再確認し、最後に`su -c id`とSELinux Enforcingを確認する。
+5. 全モジュール無効起動の場合は`disable_modules.sh mark`を実行する。次に選択した`ksud late-load --allow-shell`を実行する。spoofed版では選択したManagerのランチャーIntentを解決して起動する。必要に応じて無効化の印を再確認し、最後に`su -c id`とSELinux Enforcingを確認する。
 
-`timer checkko`は未解決シンボルの残存を拒否し、KernelSU 243＋`init_cred`、Next UAPI 5の228＋`init_cred`、Next UAPI 7の246＋`init_cred`、Guard 97のアドレスを照合する。`timer capload`はGuardを受け付けない。警告画面では起動モードとSuSFS設定を固定し、boot IDが変わった場合は続行を拒否する。
+`timer checkko`は未解決シンボルの残存を拒否し、KernelSU 243＋`init_cred`、Next UAPI 5の228＋`init_cred`、Next UAPI 7の249＋`init_cred`のアドレスを照合する。警告画面では起動モードを固定し、boot IDが変わった場合は続行を拒否する。
 
-公式KOのvermagicはM08と異なる。`m08_ko_patch`は元ファイルを改変せず一時コピーを修正する。シンボルの照合はこのカーネルビルドに固定している。Guardはshellから`/sys/module`、`/proc/susfs_*`、`/proc/modules`の自身の情報を隠す。root権限ではモジュールとprocエントリを確認できる。
+公式KernelSU KOのvermagicはM08と異なる。`m08_ko_patch`は元ファイルを改変せず一時コピーを修正する。シンボルの照合はこのカーネルビルドに固定している。SuSFSモジュールは別リポジトリから導入し、rootアプリは読み込まない。
 
-[KernelSU + SUSFS を使おう](https://note.com/kks839/n/n95acbe295208)は従来のカーネル組込み型SUSFSと`susfs4ksu-module`の手順。M08ではBLUをしないためGuard LKMを使い、その手順のkernel flashや旧モジュールの導入をそのまま適用しない。Guardは`ksud-next susfs version/variant/features/support`で確認できる。
+[inforcqb/susfs4ksu-for-lkm v2.4.0-r9](https://github.com/inforcqb/susfs4ksu-for-lkm/releases/tag/v2.4.0-r9)の公式ZIPをKernelSU Managerから導入する。KernelSU Next v3.5.0の`late-load`は`post-fs-data`を実行しないが、Managerの`soft-reboot`実装は`on_post_fs_data()`を呼ぶ。このためインストール後のソフトリブートでモジュールがロードされる。ただし既存Guard LKMはソフトリブートでは残るので、版の切り替え前には通常再起動が必要。公式モジュールはLKMのロードのみ担当し、隠蔽ルールは設定しない。
 
 ## ソースと再現ビルド
 
 - [KernelSU v3.3.2](https://github.com/tiann/KernelSU/releases/tag/v3.3.2)：`kernelsu-ksu-original.ko`、`ksud-ksu`
-- [KernelSU Next v3.4.2](https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2)：`kernelsu-next-original.ko`、`ksud-next`、`susfs-guard-original.ko`
-- [SuSFS Guard v2.3.0](https://github.com/inforcqb/susfs4ksu-for-lkm/releases/tag/ver2.3.0)：Guardの上流ソース
-- [vmlinux-to-elf](https://github.com/marin-m/vmlinux-to-elf)：stock Imageのkallsyms抽出に使用
+- [KernelSU Next v3.4.2](https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.4.2)：UAPI 5の`kernelsu-next-original.ko`、`ksud-next`
+- [KernelSU Next v3.5.0](https://github.com/KernelSU-Next/KernelSU-Next/releases/tag/v3.5.0)：UAPI 7の`kernelsu-next7-original.ko`、`ksud-next7`
+- [SuSFS Guard v2.4.0-r9](https://github.com/inforcqb/susfs4ksu-for-lkm/releases/tag/v2.4.0-r9)：アプリには同梱しない別モジュール
+- [vmlinux-to-elf](https://github.com/marin-m/vmlinux-to-elf)：初回のstock Imageのkallsyms抽出に使用
 
-全アセットのSHA-256は[`scripts/adb-assets.sha256`](../scripts/adb-assets.sha256)にある。276個のカーネルシンボルを`native/ksu_syms_ab16012876.h`に保持し、`scripts/make-symbols.py`が`init_cred`を加えた277件の`syms.txt`を生成する。stock `Image-6.1.157-ab16012876`（SHA-256 `9d6df641a20f79b85800e9404177618b2ac9928e12e2527a829ec4a89f81f16e`）から102631件のkallsymsを抽出し、276件全ての名前とアドレスが一致した。stock Image自体は配布しない。
+全アセットのSHA-256は[`scripts/adb-assets.sha256`](../scripts/adb-assets.sha256)にある。296個のカーネルシンボルを`native/ksu_syms_ab16012876.h`に保持し、`scripts/make-symbols.py`が`init_cred`を加えた297件の`syms.txt`を生成する。stock `Image-6.1.157-ab16012876`（SHA-256 `9d6df641a20f79b85800e9404177618b2ac9928e12e2527a829ec4a89f81f16e`）から102631件のkallsymsを抽出し、296件全ての名前とアドレスが一致した。stock Image自体は配布しない。
 
 macOSのAndroid SDK、NDK r30（`30.0.16248370`）、JDK 17を使用する。NDKの場所は`ANDROID_NDK_HOME`で変更できる。署名済みリリースには`~/.android/keystores/arrows-root-m08-signing.properties`または`ARROWS_ROOT_SIGNING_PROPS`を使う。
 
@@ -62,7 +62,15 @@ v0.5.9では`ksu_syms_ab16012876.h`に277件あるシンボルの件数定義が
 
 2026-12-22、UAPI 7通常版（`com.rifsxd.ksunext`、33764）ではKOロード後に`su -c`が`/system/bin/su: No such file or directory`となり、旧パイプラインが停止した。loader子プロセスによるManager ID切替は実際には成功していたが、確認行が親プロセスの出力へ伝わらず、アプリは誤って「ID未確認」と表示していた。子の結果を`child_report`で親へ渡し、UAPI 7だけ後半処理を`ksud debug su`のrootシェルから実行するように変更した。UAPI 5と通常KernelSUは従来の`su -c`を使う。boot ID `52dd2c3c-2197-45e3-9adc-d7987a1ac3a9`でv0.5.13-testからUAPI 7＋Guardが動作し、`su -c id`はuid 0／`u:r:ksu:s0`、SELinuxはEnforcing、Guardはrootから検出され、`ksud-next7 susfs version`はv2.3.0を返した。選択したManagerのUIDとカーネルのManager app IDはどちらも10540で一致した。
 
-SuSFS Guard v2.4.0-r8は別リポジトリのプレリリースにある。Android 14 / 6.1向けKOの未解決シンボル146件のうち22件が現在のM08シンボル表にない。配布側は一部機能に`susfs_insmod -p`を必要と記している。アプリ同梱のGuardは、実機で起動確認済みのKernelSU Next v3.4.2リリース付属v2.3.0である。
+SuSFS Guard v2.4.0-r8は別リポジトリのプレリリースにある。Android 14 / 6.1向けKOの未解決シンボル146件のうち22件が当時のM08シンボル表になかった。配布側は一部機能に`susfs_insmod -p`を必要と記している。v0.5.11までのアプリ同梱Guardは、実機で起動確認済みのKernelSU Next v3.4.2リリース付属v2.3.0だった。
+
+### v0.5.12: KernelSU Next v3.5.0経路
+
+2027-01-01に公式v3.5.0（Manager 33808、UAPI 7）の通常版・spoofed版、Android 14 / 6.1用KO、`ksud`を取得した。両Manager APKの署名証明書SHA-256は`79e590113c4c4c0c222978e413a5faa801666957b1212a328e46c00c69821bf7`で一致する。spoofed版の配布APKは`buyhri.zvhewl.nqjmpc`、`v3.5.0-spoofed (33808)`だった。Managerの判定は正式版名v3.5.0以上・版コード33808以上・同署名とし、画面に実際の版を表示する。アプリ内のUAPI 7 KOと`ksud`はv3.5.0固定。将来のManagerがUAPIを変更した場合は同梱バイナリの更新が必要になる。
+
+stock M08 Imageの埋め込みkallsymsから不足シンボルを回収した。新しいKOは`TRACK_THRONE=patched`、`NOENFORCE=patched`、`PATCHED=250 MISSING=0`となり、M08上の`timer checkko`も通過した。API 37のarm64エミュレーターでは通常版とspoofed版の同時インストール、アプリの署名・版判定、ADBスクリプトの各Manager指定を確認した。M08実機ではboot ID `9bff63c5-cc65-4701-a201-705c3f720f80`で通常版v3.5.0、boot ID `41a7ddc2-438b-4211-9e70-c88015c550cd`でspoofed版v3.5.0をロードし、どちらもuid 0／`u:r:ksu:s0`、SELinux Enforcingを確認した。spoofed版ではManager画面に動作中・`33808-7`が出て、カーネルのManager app IDは選択先UID 10559だった。後者は旧Guard v2.3.0のロードも成功したが、最終構成から同梱Guardを削除した。`ksud debug su`はlate-load後にuid 2000を返す場合があったため、最終的なroot判定とモジュール無効化の再確認は`su -c`を使用する。
+
+SuSFSは公式[inforcqb v2.4.0-r9](https://github.com/inforcqb/susfs4ksu-for-lkm/releases/tag/v2.4.0-r9)の別モジュールへ変更した。配布ZIPのSHA-256は`d9061b64b7f4e99e36bb1690d24b8252372fd14c40cc6dea8ed4ac223f12d126`で、`android14-6.1`のKOを含む。実機の通常再起動後、boot ID `15366bbd-18cd-439a-807d-e92f59f58949`で旧Guardがないことを確認し、spoofed Manager 3.5.0からrootを起動した。公式ZIPを`ksud module install`で導入し、同Managerと同じ`ksud soft-reboot`を実行した。boot IDは変わらず、公式`load.log`は`android14-6.1 (auto)`、`resolved 146/146; unresolved 0`、`loaded (auto)`を記録した。`ksud-next7 susfs version`は`v2.4.0`、`support`は`Supported`、rootはuid 0／`u:r:ksu:s0`、SELinuxはEnforcingだった。rootアプリは公式モジュールのロード処理を呼ばない。
 
 ## ライセンス
 
