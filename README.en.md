@@ -1,5 +1,10 @@
 # arrows root M08
 
+[![GitHub stars](https://img.shields.io/github/stars/ryuya0124/arrows-root-m08?style=flat-square&color=e0a500)](https://github.com/ryuya0124/arrows-root-m08/stargazers)
+[![GitHub release downloads](https://img.shields.io/github/downloads/ryuya0124/arrows-root-m08/total?style=flat-square&color=007ec6)](https://github.com/ryuya0124/arrows-root-m08/releases)
+[![GitHub release](https://img.shields.io/github/v/release/ryuya0124/arrows-root-m08?style=flat-square&color=2da44e)](https://github.com/ryuya0124/arrows-root-m08/releases/latest)
+![Android 16](https://img.shields.io/badge/Android-16-168454?style=flat-square&logo=android&logoColor=white)
+
 [日本語](README.md)
 
 A temporary root app for FCNT arrows Alpha (M08). Select KernelSU v3.3.2, KernelSU Next v3.4.2 (UAPI 5), or a v3.5.0-or-newer Manager (UAPI 7). The app shows each manager's full name, UAPI, and supported version. It does not unlock the bootloader or alter the boot image. Root ends on reboot. SuSFS is installed as a separate official module.

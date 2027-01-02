@@ -1,5 +1,10 @@
 # arrows root M08
 
+[![GitHub stars](https://img.shields.io/github/stars/ryuya0124/arrows-root-m08?style=flat-square&color=e0a500)](https://github.com/ryuya0124/arrows-root-m08/stargazers)
+[![GitHub release downloads](https://img.shields.io/github/downloads/ryuya0124/arrows-root-m08/total?style=flat-square&color=007ec6)](https://github.com/ryuya0124/arrows-root-m08/releases)
+[![GitHub release](https://img.shields.io/github/v/release/ryuya0124/arrows-root-m08?style=flat-square&color=2da44e)](https://github.com/ryuya0124/arrows-root-m08/releases/latest)
+![Android 16](https://img.shields.io/badge/Android-16-168454?style=flat-square&logo=android&logoColor=white)
+
 [English](README.en.md)
 
 FCNT arrows Alpha（M08）向けの一時rootアプリです。KernelSU v3.3.2、KernelSU Next v3.4.2（UAPI 5）またはv3.5.0以上のManager（UAPI 7）を選べます。bootloader解除とbootイメージの書き換えは行いません。rootは再起動で消えます。SuSFSは別の公式モジュールとして導入します。
